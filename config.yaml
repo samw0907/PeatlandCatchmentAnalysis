@@ -17,9 +17,19 @@ syke:
   catchments_layer: "inspire_hy:HY.ValumaAluejakoTaso5"
   outlets_layer: "inspire_hy:HY.ValumaAluejakoPurkupisteet"
 
+nls:
+  api_base: "https://avoin-paikkatieto.maanmittauslaitos.fi/tiedostopalvelu/ogcproc/v1"
+  dem_process: "korkeusmalli_2m_bbox"
+  # Bbox split into tiles under the 100 km2 per-request limit (4 x 3 = ~76 km2 each)
+  tiles_x: 4
+  tiles_y: 3
+  poll_seconds: 10
+  pause_between_jobs_seconds: 5
+
 paths:
   data: data
   outputs: outputs
   figures: docs/figures
   aoi_dir: data/aoi
   syke_dir: data/raw/syke
+  dem_raw_dir: data/raw/dem

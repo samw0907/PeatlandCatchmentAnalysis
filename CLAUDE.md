@@ -87,8 +87,13 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 
 ### Stage 1 - DEM acquisition (in progress)
 - [x] NLS API key working (2026-12-18); process limits read from the API
-- [ ] Download route chosen (sheets vs bbox tiles)
-- [ ] DEM downloaded, mosaicked, clipped to AOI bbox
+- [x] Download route chosen: bbox tiles, 4 x 3 grid (decision S1a in planning/DECISIONS.md)
+- [x] src/01_dem_download.py written; test tile r0_c0 downloaded and checked: one clipped
+      GeoTIFF per job, float32, uncompressed (~1 MB/km2, not NLS's 0.63 estimate), nodata
+      -9999, 0% nodata, aligned to 2 m grid, heights 168-203 m. Ditches and road
+      embankments clearly visible at 2 m.
+- [ ] Remaining 11 tiles (~845 MB) - awaiting Sam's go-ahead
+- [ ] Mosaic + clip to AOI bbox, compressed GeoTIFF
 ### Stage 2 - Hydrological conditioning and flow routing (not started)
 ### Stage 3 - Catchment delineation (not started)
 ### Stage 4 - Land use and peatland share (not started)
