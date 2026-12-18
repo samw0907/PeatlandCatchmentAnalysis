@@ -9,3 +9,6 @@ __pycache__/
 planning/
 *_PLAN.md
 *_PLANNING.md
+
+# secrets
+.env
