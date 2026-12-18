@@ -8,3 +8,4 @@ geopandas
 pyogrio
 shapely
 matplotlib
+python-dotenv
