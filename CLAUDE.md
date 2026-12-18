@@ -98,7 +98,16 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       112.97-203.05 m. Lake surface is flat in the DEM (~140 m); uplands to the SW.
       Figure: outputs/figures/dem_aoi_overview.png
 - Next: Stage 2 (conditioning + flow routing), starts with decision 2 (library).
-### Stage 2 - Hydrological conditioning and flow routing (not started)
+### Stage 2 - Hydrological conditioning and flow routing (in progress)
+- [x] Concepts explained (D8, accumulation, pits/flats/DEM dams, fill vs breach)
+- [x] Decision 2: WhiteboxTools v2.4.0 (binary in .venv/Lib/site-packages/whitebox)
+- [x] src/02a_conditioning_demo.py on 2 x 2 km patch (376000 7027300 378000 7029300):
+      raw 8.8% no-flow cells, 19.6% px in depressions (mostly <0.25 m, max 0.97 m, along
+      ditches + 2 ponds). Fill changed 19.4% px; breach(dist 100)+fill changed 9.3%, mean
+      3 cm. Filled flats give parallel-stripe flow artefacts; breaching mostly avoids them.
+      Figure outputs/figures/conditioning_demo.png
+- [ ] Decision: conditioning approach (presented, awaiting Sam)
+- [ ] Then: breach parameters, lake/flat handling, stream threshold
 ### Stage 3 - Catchment delineation (not started)
 ### Stage 4 - Land use and peatland share (not started)
 ### Stage 5 - Sentinel-2 condition (not started)
