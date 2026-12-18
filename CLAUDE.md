@@ -75,8 +75,12 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 ### Stage 0 - Setup and AOI (in progress)
 - [x] .gitignore, CLAUDE.md, repo skeleton
 - [x] Data access routes checked (DEM, SYKE catchments, peatland/drainage layers)
-- [ ] AOI chosen and written to config.yaml
-- [ ] venv created, base packages installed
+- [x] AOI location chosen (Lestijärvi) and shape chosen (SYKE lake catchment + buffer)
+- [x] venv created (.venv, Python 3.14 via `py -3.14`), base packages installed
+- [x] Lake catchment traced from SYKE level 5 units via WFS: 36 units, 366.2 km2
+      (matches SYKE upstream area 366.24 km2 for lake unit FI1-51.01.074.01).
+      Unbuffered bbox 376140 7025260 400470 7053440 (24.3 x 28.2 km)
+- [ ] Buffer size chosen, bbox written to config.yaml, logic moved into src/00_aoi_setup.py
 
 ### Stage 1 - DEM acquisition (not started)
 ### Stage 2 - Hydrological conditioning and flow routing (not started)

@@ -1,7 +1,10 @@
 # requirements.txt
 pyyaml
+requests
 numpy
+pandas
 rasterio
 geopandas
+pyogrio
 shapely
 matplotlib
