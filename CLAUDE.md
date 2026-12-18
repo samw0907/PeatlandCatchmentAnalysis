@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+Peatland catchment analysis and restoration prioritisation, Ostrobothnia, Finland.
+NLS 2 m LiDAR DEM -> flow routing -> catchments -> land use / peatland share ->
+Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
+(ArboAqua, hydrology and nature restoration). Full plan: PEATLAND_CATCHMENT_PROJECT_PLAN.md.
+
+## Working agreement
+
+- Sam wants to understand every step. Work one stage at a time, together. Do not jump ahead.
+- Do not start the next stage until Sam says so.
+- Core methodology (flow routing, conditioning, catchments, indices, ranking) is new to
+  Sam: small steps, one decision or concept at a time, so Sam can learn and give input.
+  Infrastructure (setup, downloads plumbing, packaging) can go in larger steps.
+- After every completed step, give Sam copy-paste commands: `git add .`,
+  `git commit -m "..."`, `git push`. NEVER commit or push automatically; Sam does it.
+  Remote: https://github.com/samw0907/PeatlandCatchmentAnalysis.git
+- Planning docs are never committed: keep them in planning/ (gitignored) or name them
+  *_PLAN.md / *_PLANNING.md.
+- Record every key decision in planning/DECISIONS.md (question, options with pros/cons,
+  choice, reason, consequences) as soon as Sam decides.
+- Before any key decision (AOI, dataset, algorithm, threshold, weighting), stop and give
+  Sam 2-3 options with pros and cons and a recommendation. Sam makes the choice.
+- Explain what each stage does and why before writing the code for it.
+- Before anything risky (deleting data, overwriting outputs, large downloads), stop and
+  explain the risk in detail. Wait for a go-ahead.
+- No emojis. Comments sparingly, only where really needed. File path comment at the top
+  of each file.
+- Keep the progress section below updated at the end of each stage.
+- Warn Sam when context is getting close to full, and update CLAUDE.md before that point.
+- Windows machine: use `python -m pip install`.
+- Build standard: quick. Scripts + config.yaml + README + figures. No CI, Docker or S3.
+- Sam has not done DEM hydrological modelling in Python before: explain flow routing
+  concepts plainly.
+
+## Conventions
+
+- CRS: EPSG:3067 (ETRS-TM35FIN) for all data.
+- All paths and parameters live in config.yaml; scripts read from it.
+- Scripts run in order: src/00_aoi_setup.py ... src/06_prioritise.py.
+- data/ and outputs/ are gitignored. README figures go in docs/figures/ (committed).
+
+## Decisions
+
+| # | Decision | Choice | Date |
+|---|---|---|---|
+| - | Region | Ostrobothnia peatland belt | 2026-12-11 |
+| - | Scope | Core + Sentinel-2 condition per catchment | 2026-12-11 |
+| - | Ditch detection | Out of scope (v2) | 2026-12-11 |
+| - | Sentinel-2 platform | Google Earth Engine | 2026-12-11 |
+| 1 | AOI | A: Lestijärvi lake headwaters, Central Ostrobothnia | 2026-12-18 |
+| 1b | AOI shape | SYKE lake catchment of Lestijärvi + buffer (extent pending WFS check) | 2026-12-18 |
+| 2 | Flow routing library | open | |
+| 3 | Pour point / catchment definition | open | |
+| 4 | Peatland / drainage data source | open | |
+| 5 | Validation source | SYKE catchment division (to confirm access) | |
+| 6 | Sentinel-2 indices and season | open | |
+| 7 | Ranking scheme | open | |
+
+## Data sources (access checked 2026-12-17)
+
+| Layer | Route | Format / size | Licence |
+|---|---|---|---|
+| NLS DEM 2 m | OGC API Processes `avoin-paikkatieto.maanmittauslaitos.fi/tiedostopalvelu/ogcproc/v1/` (processes korkeusmalli_2m_karttalehti / _bbox / _polygon); also MapSite web UI | GeoTIFF, EPSG:3067, N2000 heights, 6 x 6 km sheets (~3000 x 3000 px) | CC BY 4.0, free API key (NLS) |
+| SYKE catchment division (5 levels, from 10 m DEM) | wwwd3.ymparisto.fi/d3/gis_data/spesific/valumaalueet.zip; WFS paikkatiedot.ymparisto.fi/geoserver/inspire_hy/wfs | Shapefile zip, 263 MB | CC BY 4.0 |
+| CORINE Land Cover 2018 FI | wwwd3.ymparisto.fi/d3/Static_rs/spesific/clc2018_fi20m.zip | 20 m GeoTIFF zip, 273 MB | CC BY 4.0 |
+| Natura 2000 boundaries | wwwd3.ymparisto.fi/d3/gis_data/spesific/natura.zip | Shapefile zip, 32 MB | CC BY 4.0 |
+| SYKE river network (uomaverkosto) | wwwd3.ymparisto.fi/d3/gis_data/spesific/uomaverkosto.zip | Shapefile zip, 75 MB | CC BY 4.0 |
+| GTK/Luke peatland site type + land use (MaaTi, 2023) | GTK Hakku (JS page, not yet confirmed) | 10 m raster | unconfirmed |
+| Luke drained peatland forest stands (Zenodo 15260366) | zenodo.org/records/15260366 | File GDB zip, 659 MB, includes ditch spacing / drainage intensity | CC BY 4.0 |
+| NLS Topographic Database (mire areas, small watercourses/ditches) | OGC API Features (NLS API key) | vector | CC BY 4.0 (not re-checked) |
+
+## Progress
+
+### Stage 0 - Setup and AOI (in progress)
+- [x] .gitignore, CLAUDE.md, repo skeleton
+- [x] Data access routes checked (DEM, SYKE catchments, peatland/drainage layers)
+- [ ] AOI chosen and written to config.yaml
+- [ ] venv created, base packages installed
+
+### Stage 1 - DEM acquisition (not started)
+### Stage 2 - Hydrological conditioning and flow routing (not started)
+### Stage 3 - Catchment delineation (not started)
+### Stage 4 - Land use and peatland share (not started)
+### Stage 5 - Sentinel-2 condition (not started)
+### Stage 6 - Restoration prioritisation (not started)
+### Stage 7 - README (not started)

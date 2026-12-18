@@ -1,0 +1,12 @@
+# config.yaml
+crs: "EPSG:3067"
+
+aoi:
+  name: null
+  # xmin, ymin, xmax, ymax in EPSG:3067 (metres)
+  bbox: null
+
+paths:
+  data: data
+  outputs: outputs
+  figures: docs/figures

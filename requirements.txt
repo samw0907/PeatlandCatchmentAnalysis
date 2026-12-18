@@ -1,0 +1,7 @@
+# requirements.txt
+pyyaml
+numpy
+rasterio
+geopandas
+shapely
+matplotlib

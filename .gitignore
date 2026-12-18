@@ -1,0 +1,11 @@
+# .gitignore
+data/
+outputs/
+.venv/
+__pycache__/
+*.pyc
+
+# planning and decision docs stay local
+planning/
+*_PLAN.md
+*_PLANNING.md
