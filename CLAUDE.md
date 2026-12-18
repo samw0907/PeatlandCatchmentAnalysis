@@ -62,7 +62,7 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 
 | Layer | Route | Format / size | Licence |
 |---|---|---|---|
-| NLS DEM 2 m | OGC API Processes `avoin-paikkatieto.maanmittauslaitos.fi/tiedostopalvelu/ogcproc/v1/` (processes korkeusmalli_2m_karttalehti / _bbox / _polygon); also MapSite web UI | GeoTIFF, EPSG:3067, N2000 heights, 6 x 6 km sheets (~3000 x 3000 px) | CC BY 4.0, free API key (NLS) |
+| NLS DEM 2 m | OGC API Processes `avoin-paikkatieto.maanmittauslaitos.fi/tiedostopalvelu/ogcproc/v1/` (processes korkeusmalli_2m_karttalehti: max 100 sheets/request, 1:10 000 sheets e.g. L2332H; korkeusmalli_2m_bbox: max 100 km2/request; _polygon). Async jobs. Key in .env as NLS_API_KEY (36-char UUID-style key; works as `api-key` query param) | GeoTIFF, EPSG:3067, N2000 heights, 6 x 6 km sheets; NLS estimate 0.63 MB/km2 | CC BY 4.0, free API key (NLS) |
 | SYKE catchment division (5 levels, from 10 m DEM) | wwwd3.ymparisto.fi/d3/gis_data/spesific/valumaalueet.zip; WFS paikkatiedot.ymparisto.fi/geoserver/inspire_hy/wfs | Shapefile zip, 263 MB | CC BY 4.0 |
 | CORINE Land Cover 2018 FI | wwwd3.ymparisto.fi/d3/Static_rs/spesific/clc2018_fi20m.zip | 20 m GeoTIFF zip, 273 MB | CC BY 4.0 |
 | Natura 2000 boundaries | wwwd3.ymparisto.fi/d3/gis_data/spesific/natura.zip | Shapefile zip, 32 MB | CC BY 4.0 |
@@ -85,7 +85,10 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       config.yaml; src/00_aoi_setup.py writes data/aoi/lake_catchment.gpkg, aoi_buffer.gpkg
 - Stage 0 complete (2026-12-18). Stage 1 next: needs Sam's NLS API key.
 
-### Stage 1 - DEM acquisition (not started)
+### Stage 1 - DEM acquisition (in progress)
+- [x] NLS API key working (2026-12-18); process limits read from the API
+- [ ] Download route chosen (sheets vs bbox tiles)
+- [ ] DEM downloaded, mosaicked, clipped to AOI bbox
 ### Stage 2 - Hydrological conditioning and flow routing (not started)
 ### Stage 3 - Catchment delineation (not started)
 ### Stage 4 - Land use and peatland share (not started)
