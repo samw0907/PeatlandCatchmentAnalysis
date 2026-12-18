@@ -33,3 +33,4 @@ paths:
   aoi_dir: data/aoi
   syke_dir: data/raw/syke
   dem_raw_dir: data/raw/dem
+  dem_dir: data/dem

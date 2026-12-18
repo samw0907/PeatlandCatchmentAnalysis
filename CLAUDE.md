@@ -85,15 +85,19 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       config.yaml; src/00_aoi_setup.py writes data/aoi/lake_catchment.gpkg, aoi_buffer.gpkg
 - Stage 0 complete (2026-12-18). Stage 1 next: needs Sam's NLS API key.
 
-### Stage 1 - DEM acquisition (in progress)
+### Stage 1 - DEM acquisition (complete 2026-12-18)
 - [x] NLS API key working (2026-12-18); process limits read from the API
 - [x] Download route chosen: bbox tiles, 4 x 3 grid (decision S1a in planning/DECISIONS.md)
 - [x] src/01_dem_download.py written; test tile r0_c0 downloaded and checked: one clipped
       GeoTIFF per job, float32, uncompressed (~1 MB/km2, not NLS's 0.63 estimate), nodata
       -9999, 0% nodata, aligned to 2 m grid, heights 168-203 m. Ditches and road
       embankments clearly visible at 2 m.
-- [ ] Remaining 11 tiles (~845 MB) - awaiting Sam's go-ahead
-- [ ] Mosaic + clip to AOI bbox, compressed GeoTIFF
+- [x] All 12 tiles downloaded (876 MB in data/raw/dem/, byte counts verified)
+- [x] Mosaic data/dem/dem2m_aoi.tif: 14200 x 16150 px, 2 m, bounds = config bbox,
+      DEFLATE + float predictor, 512 tiles, 417 MB. 0 nodata pixels; heights
+      112.97-203.05 m. Lake surface is flat in the DEM (~140 m); uplands to the SW.
+      Figure: outputs/figures/dem_aoi_overview.png
+- Next: Stage 2 (conditioning + flow routing), starts with decision 2 (library).
 ### Stage 2 - Hydrological conditioning and flow routing (not started)
 ### Stage 3 - Catchment delineation (not started)
 ### Stage 4 - Land use and peatland share (not started)
