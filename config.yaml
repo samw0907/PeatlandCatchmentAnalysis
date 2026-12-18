@@ -2,11 +2,24 @@
 crs: "EPSG:3067"
 
 aoi:
-  name: null
-  # xmin, ymin, xmax, ymax in EPSG:3067 (metres)
-  bbox: null
+  name: "Lestijarvi lake catchment"
+  # Point inside Lestijärvi lake (WGS84). Selects the SYKE level 5 lake unit.
+  lake_point_lonlat: [24.733, 63.532]
+  # Search window around the lake point for the WFS request (m)
+  search_halfwidth_m: 40000
+  buffer_m: 2000
+  # xmin, ymin, xmax, ymax in EPSG:3067, buffered catchment rounded outward to 100 m.
+  # Written from the output of src/00_aoi_setup.py.
+  bbox: [374100, 7023200, 402500, 7055500]
+
+syke:
+  wfs_url: "https://paikkatiedot.ymparisto.fi/geoserver/inspire_hy/wfs"
+  catchments_layer: "inspire_hy:HY.ValumaAluejakoTaso5"
+  outlets_layer: "inspire_hy:HY.ValumaAluejakoPurkupisteet"
 
 paths:
   data: data
   outputs: outputs
   figures: docs/figures
+  aoi_dir: data/aoi
+  syke_dir: data/raw/syke

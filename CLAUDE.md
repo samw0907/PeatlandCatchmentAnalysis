@@ -49,7 +49,8 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | - | Ditch detection | Out of scope (v2) | 2026-12-11 |
 | - | Sentinel-2 platform | Google Earth Engine | 2026-12-11 |
 | 1 | AOI | A: Lestijärvi lake headwaters, Central Ostrobothnia | 2026-12-18 |
-| 1b | AOI shape | SYKE lake catchment of Lestijärvi + buffer (extent pending WFS check) | 2026-12-18 |
+| 1b | AOI shape | SYKE lake catchment of Lestijärvi (366 km2) + buffer | 2026-12-18 |
+| 1c | AOI buffer | 2 km; bbox [374100, 7023200, 402500, 7055500] | 2026-12-18 |
 | 2 | Flow routing library | open | |
 | 3 | Pour point / catchment definition | open | |
 | 4 | Peatland / drainage data source | open | |
@@ -72,7 +73,7 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 
 ## Progress
 
-### Stage 0 - Setup and AOI (in progress)
+### Stage 0 - Setup and AOI (complete)
 - [x] .gitignore, CLAUDE.md, repo skeleton
 - [x] Data access routes checked (DEM, SYKE catchments, peatland/drainage layers)
 - [x] AOI location chosen (Lestijärvi) and shape chosen (SYKE lake catchment + buffer)
@@ -80,7 +81,9 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 - [x] Lake catchment traced from SYKE level 5 units via WFS: 36 units, 366.2 km2
       (matches SYKE upstream area 366.24 km2 for lake unit FI1-51.01.074.01).
       Unbuffered bbox 376140 7025260 400470 7053440 (24.3 x 28.2 km)
-- [ ] Buffer size chosen, bbox written to config.yaml, logic moved into src/00_aoi_setup.py
+- [x] Buffer 2 km chosen; bbox [374100, 7023200, 402500, 7055500] (28.4 x 32.3 km) in
+      config.yaml; src/00_aoi_setup.py writes data/aoi/lake_catchment.gpkg, aoi_buffer.gpkg
+- Stage 0 complete (2026-12-18). Stage 1 next: needs Sam's NLS API key.
 
 ### Stage 1 - DEM acquisition (not started)
 ### Stage 2 - Hydrological conditioning and flow routing (not started)
