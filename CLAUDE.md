@@ -53,7 +53,7 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | 1c | AOI buffer | 2 km; bbox [374100, 7023200, 402500, 7055500] | 2026-12-18 |
 | 2 | Flow routing library | WhiteboxTools 2.4.0 | 2026-12-18 |
 | 2b-g | Stage 2 method (delegated to Claude) | Mask lakes; burn NLS streams at roads (40 m); least-cost breach dist 100, max_cost 50; lakes back at shore level; fill + fix flats; D8; streams 2 ha | 2026-12-21 |
-| 3 | Pour point / catchment definition | open | |
+| 3 | Catchment units | Stream-link subbasins, links >= 1 km2; lakes >= 10 ha bound units; merge < 0.1 km2 | 2026-12-21 |
 | 4 | Peatland / drainage data source | open | |
 | 5 | Validation source | SYKE catchment division (to confirm access) | |
 | 6 | Sentinel-2 indices and season | open | |
@@ -125,7 +125,18 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       outlet, ditch-controlled divide); 2 ha streams 55-59% within 6-10 m of NLS lines.
       Figure outputs/figures/flow_accumulation.png
 - Next: Stage 3 (catchment delineation), starts with decision 3 (pour points / units)
-### Stage 3 - Catchment delineation (not started)
+### Stage 3 - Catchment delineation (complete 2026-12-21)
+- [x] Decision 3: stream-link subbasins at 1 km2 (D3 in planning/DECISIONS.md)
+- [x] src/03_catchments.py (~4 min): outlet snapped to max accumulation near SYKE outlet;
+      watershed on full pointer; units via WBT Subbasins on a pointer where lakes >= 10 ha
+      pass no flow; shoreline interbasins; merge < 0.1 km2; islands < 0.1 km2 dropped
+- [x] Outputs data/catchments/: catchment.gpkg, units.gpkg/.tif (unit_id, kind
+      stream/shore, area_km2 land, water_km2, downstream_id, first_lake,
+      drains_to_main_lake, outlet_x/y, upstream_km2), lakes.gpkg (>= 10 ha)
+- [x] Results: catchment 363.13 km2 (-0.8% vs SYKE, IoU 0.973); 169 units, median 1.46 km2,
+      p90 3.0, max 8.6 (NE shoreline strip); 98% median nesting in SYKE level-5 units.
+      Figure outputs/figures/catchment_units.png
+- Next: Stage 4 (land use and peatland share per unit), starts with decision 4 (data)
 ### Stage 4 - Land use and peatland share (not started)
 ### Stage 5 - Sentinel-2 condition (not started)
 ### Stage 6 - Restoration prioritisation (not started)

@@ -43,6 +43,17 @@ flow:
   # Upstream area for stream initiation (Lidberg et al. 2019, Swedish national optimum)
   stream_threshold_ha: 2
 
+catchments:
+  # Pour point search radius around the SYKE lake outlet (snaps to max accumulation)
+  outlet_snap_m: 200
+  # Unit = land draining to one stream link; links defined at this upstream area
+  unit_stream_threshold_km2: 1.0
+  # Lakes at least this big bound units; smaller ponds sit inside a unit (98.6% of lake
+  # area in the catchment is in lakes >= 10 ha)
+  unit_lake_min_ha: 10
+  # Smaller units are merged into their downstream (or longest-boundary) neighbour
+  min_unit_km2: 0.1
+
 paths:
   data: data
   outputs: outputs
@@ -53,3 +64,4 @@ paths:
   nls_dir: data/raw/nls
   dem_dir: data/dem
   flow_dir: data/flow
+  catchment_dir: data/catchments
