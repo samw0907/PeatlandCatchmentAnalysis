@@ -54,8 +54,9 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | 2 | Flow routing library | WhiteboxTools 2.4.0 | 2026-12-18 |
 | 2b-g | Stage 2 method (delegated to Claude) | Mask lakes; burn NLS streams at roads (40 m); least-cost breach dist 100, max_cost 50; lakes back at shore level; fill + fix flats; D8; streams 2 ha | 2026-12-21 |
 | 3 | Catchment units | Stream-link subbasins, links >= 1 km2; lakes >= 10 ha bound units; merge < 0.1 km2 | 2026-12-21 |
-| 4 | Peatland / drainage data source | open | |
-| 5 | Validation source | SYKE catchment division (to confirm access) | |
+| 4 | Peatland / drainage data source | GTK/Luke Peatland site types 2023 + CORINE 2018 + NLS ditch density + GTK naturalness polygons | 2026-12-21 |
+| 4b | Peat class grouping | Drainage status + mire group (korpi/rame/neva/turvekangas/peat field) + fertility (rich/medium/poor) | 2026-12-21 |
+| 5 | Validation source | SYKE catchment division (WFS, used in Stages 0, 2, 3) | 2026-12-21 |
 | 6 | Sentinel-2 indices and season | open | |
 | 7 | Ranking scheme | open | |
 
@@ -68,7 +69,8 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | CORINE Land Cover 2018 FI | wwwd3.ymparisto.fi/d3/Static_rs/spesific/clc2018_fi20m.zip | 20 m GeoTIFF zip, 273 MB | CC BY 4.0 |
 | Natura 2000 boundaries | wwwd3.ymparisto.fi/d3/gis_data/spesific/natura.zip | Shapefile zip, 32 MB | CC BY 4.0 |
 | SYKE river network (uomaverkosto) | wwwd3.ymparisto.fi/d3/gis_data/spesific/uomaverkosto.zip | Shapefile zip, 75 MB | CC BY 4.0 |
-| GTK/Luke peatland site type + land use (MaaTi, 2023) | GTK Hakku (JS page, not yet confirmed) | 10 m raster | unconfirmed |
+| GTK/Luke Peatland site types of Finland 1.0/2023 (MaaTi) | Hakku location 229 (browser order, free); Sam downloaded national files to data/raw/gtk/ 2026-12-21: suotyypit_ja_turvekankaat_{ojitettu,ojittamaton,laatuluokitus}.tif + .vat.dbf | 10 m uint16 GeoTIFF, EPSG:3067, grid aligned to 10 m; codes 2xxx undrained / 3xxx drained, x120 peat field, x130 abandoned peat field, x140 mineral; laatuluokitus = link to error matrix by vegetation zone | GTK open licence = CC BY 4.0 |
+| GTK mire naturalness classification (Soiden luonnontilaisuusluokitus) | ArcGIS MapServer query gtkdata.gtk.fi/arcgis/rest/services/Turvevarat/Soiden_luonnontilaisuusluokitus/MapServer/0 | polygons (528 in bbox): area, drained area, drainage %, naturalness class 0-5 | GTK open licence |
 | Luke drained peatland forest stands (Zenodo 15260366) | zenodo.org/records/15260366 | File GDB zip, 659 MB, includes ditch spacing / drainage intensity | CC BY 4.0 |
 | NLS Topographic Database (lakes jarvi, streams/ditches virtavesikapea, roads tieviiva, mires) | OGC API Features `avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1` (NLS API key, bbox + crs params, paged) - working 2026-12-21 | vector GeoJSON | CC BY 4.0 (not re-checked) |
 
@@ -137,7 +139,20 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       p90 3.0, max 8.6 (NE shoreline strip); 98% median nesting in SYKE level-5 units.
       Figure outputs/figures/catchment_units.png
 - Next: Stage 4 (land use and peatland share per unit), starts with decision 4 (data)
-### Stage 4 - Land use and peatland share (not started)
+### Stage 4 - Land use and peatland share (complete 2026-12-21)
+- [x] Decisions 4 (data) and 4b (grouping); code lists in planning/DECISIONS.md
+- [x] GTK rasters downloaded by Sam (Hakku); CORINE national zip downloaded, clipped to
+      data/raw/corine/clc2018_fi20m_aoi.tif (national file deleted); naturalness polygons
+      fetched to data/raw/gtk/mire_naturalness.gpkg
+- [x] src/04_landuse_stats.py (<1 min): exact upsampling to the 2 m unit grid (GDAL warp
+      gave false overlap, see decisions log); shares are % of unit land area
+- [x] Output data/stats/unit_stats.gpkg/.csv: per unit land_km2, peat/undrained/drained/
+      field %, drained share of mire, {drained,undrained}_{korpi,rame,neva,turvekangas,
+      peatfield,rich,medium,poor}_pct, clc_* %, ditch_m_per_ha, naturalness_mean,
+      mire_poly_drained_pct, near_natural_mire_km2
+- [x] Results: peat 45% of land (129 km2), 69% of mire drained, ditch density 110 m/ha;
+      cross-checks r = 0.93 / 0.84 / 0.90. Figure outputs/figures/unit_landuse.png
+- Next: Stage 5 (Sentinel-2 condition via GEE), starts with decision 6 (indices, season)
 ### Stage 5 - Sentinel-2 condition (not started)
 ### Stage 6 - Restoration prioritisation (not started)
 ### Stage 7 - README (not started)

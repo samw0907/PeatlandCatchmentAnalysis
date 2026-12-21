@@ -54,6 +54,16 @@ catchments:
   # Smaller units are merged into their downstream (or longest-boundary) neighbour
   min_unit_km2: 0.1
 
+landuse:
+  # GTK/Luke Peatland site types of Finland 1.0/2023 (national files, Hakku download)
+  gtk_drained: data/raw/gtk/suotyypit_ja_turvekankaat_ojitettu.tif
+  gtk_undrained: data/raw/gtk/suotyypit_ja_turvekankaat_ojittamaton.tif
+  corine: data/raw/corine/clc2018_fi20m_aoi.tif
+  corine_classes: data/raw/corine/clc2018_fi20m_classes.csv
+  naturalness_url: "https://gtkdata.gtk.fi/arcgis/rest/services/Turvevarat/Soiden_luonnontilaisuusluokitus/MapServer/0"
+  # NLS narrow watercourses (< 2 m wide: ditches and small streams) for ditch density
+  ditch_class: 36311
+
 paths:
   data: data
   outputs: outputs
@@ -65,3 +75,4 @@ paths:
   dem_dir: data/dem
   flow_dir: data/flow
   catchment_dir: data/catchments
+  stats_dir: data/stats
