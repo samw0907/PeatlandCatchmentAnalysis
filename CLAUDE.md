@@ -62,7 +62,10 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | 6c | Open / treed split | GTK groups; undrained same group = reference | 2026-12-21 |
 | 6d | Moisture under canopy | NDMI anomaly vs undrained NDMI~NDVI curve + NDVI excess | 2026-12-21 |
 | 6e | Moisture output | NDVI excess main; moisture only NDVI < 0.75, low confidence | 2026-12-21 |
-| 7 | Ranking scheme | open | |
+| 7a | Ranking scheme | Weighted additive index, 0-1 scaled, + Monte Carlo weight sensitivity | 2026-12-21 |
+| 7b | Ranking indicators | Need (drained share, NDVI excess), feasibility (poor share, not turvekangas), benefit (drained mire km2, lake position, near-natural mire km2) | 2026-12-21 |
+| 7c | Scaling and weights | p5-p95 clipped min-max; equal groups main, need-first + water-protection scenarios; moisture 0 | 2026-12-21 |
+| 7d | Lake position | 1 Lestijarvi first / 0.5 via other lake / 0 outlet unit | 2026-12-21 |
 
 ## Data sources (access checked 2026-12-17)
 
@@ -171,6 +174,14 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       under dense canopy (NDVI > 0.75, 78% of drained peat); open-mire moisture anomaly
       weak (r -0.16) and confounded by natural dry bog surfaces. Figure
       outputs/figures/s2_condition.png
-- Next: Stage 6 (prioritisation), starts with decision 7 (ranking scheme)
-### Stage 6 - Restoration prioritisation (not started)
+### Stage 6 - Restoration prioritisation (complete 2026-12-21)
+- [x] Decisions 7a-7d (planning/DECISIONS.md)
+- [x] src/06_prioritise.py (seconds): indicators from unit_stats + unit_s2 + units.gpkg
+      (lake position traced down the unit chain: units.first_lake is per hop, 0 = flows
+      into the next unit); scenarios + 10,000 Dirichlet weightings
+- [x] Output data/stats/unit_priority.gpkg/.csv (ranks per scenario, score, mc_median_rank,
+      p_top10, raw_* and x_* indicators); figure outputs/figures/priority.png
+- [x] Results: top 17 = top 10%; robust core 79, 53, 68, 47, 51, 123; scores packed
+      (0.76 to 0.65 across the top 17), so report robustness rather than exact rank
+- Next: Stage 7 (README with figures in docs/figures/)
 ### Stage 7 - README (not started)
