@@ -11,3 +11,4 @@ matplotlib
 python-dotenv
 whitebox
 scipy
+earthengine-api

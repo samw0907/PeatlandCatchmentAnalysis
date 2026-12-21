@@ -64,6 +64,22 @@ landuse:
   # NLS narrow watercourses (< 2 m wide: ditches and small streams) for ditch density
   ditch_class: 36311
 
+s2:
+  gee_project: peatland-catchment
+  collection: COPERNICUS/S2_SR_HARMONIZED
+  cloud_score: GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED
+  # AOI is inside 35VLL on every pass; other overlapping tiles would duplicate acquisitions
+  mgrs_tile: 35VLL
+  # Cloud Score+ cs_cdf: pixel kept if >= threshold (Google suggests 0.5-0.65)
+  clear_threshold: 0.6
+  years: [2021, 2025]
+  season: ["06-15", "08-31"]
+  scale_m: 10
+  # reference curve NDMI = f(NDVI) on undrained mire: median NDMI per NDVI bin
+  ref_bin_width: 0.01
+  # moisture anomaly per unit only on mire with NDVI below this (open/sparse canopy, D6e)
+  open_ndvi_max: 0.75
+
 paths:
   data: data
   outputs: outputs
@@ -76,3 +92,4 @@ paths:
   flow_dir: data/flow
   catchment_dir: data/catchments
   stats_dir: data/stats
+  s2_dir: data/s2

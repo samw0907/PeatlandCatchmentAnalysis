@@ -57,7 +57,11 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | 4 | Peatland / drainage data source | GTK/Luke Peatland site types 2023 + CORINE 2018 + NLS ditch density + GTK naturalness polygons | 2026-12-21 |
 | 4b | Peat class grouping | Drainage status + mire group (korpi/rame/neva/turvekangas/peat field) + fertility (rich/medium/poor) | 2026-12-21 |
 | 5 | Validation source | SYKE catchment division (WFS, used in Stages 0, 2, 3) | 2026-12-21 |
-| 6 | Sentinel-2 indices and season | open | |
+| 6a | Sentinel-2 indices | NDVI + NDMI, open vs treed peat | 2026-12-21 |
+| 6b | Sentinel-2 season | 15 Jun - 31 Aug, median 2021-2025, Cloud Score+ | 2026-12-21 |
+| 6c | Open / treed split | GTK groups; undrained same group = reference | 2026-12-21 |
+| 6d | Moisture under canopy | NDMI anomaly vs undrained NDMI~NDVI curve + NDVI excess | 2026-12-21 |
+| 6e | Moisture output | NDVI excess main; moisture only NDVI < 0.75, low confidence | 2026-12-21 |
 | 7 | Ranking scheme | open | |
 
 ## Data sources (access checked 2026-12-17)
@@ -73,6 +77,7 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | GTK mire naturalness classification (Soiden luonnontilaisuusluokitus) | ArcGIS MapServer query gtkdata.gtk.fi/arcgis/rest/services/Turvevarat/Soiden_luonnontilaisuusluokitus/MapServer/0 | polygons (528 in bbox): area, drained area, drainage %, naturalness class 0-5 | GTK open licence |
 | Luke drained peatland forest stands (Zenodo 15260366) | zenodo.org/records/15260366 | File GDB zip, 659 MB, includes ditch spacing / drainage intensity | CC BY 4.0 |
 | NLS Topographic Database (lakes jarvi, streams/ditches virtavesikapea, roads tieviiva, mires) | OGC API Features `avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1` (NLS API key, bbox + crs params, paged) - working 2026-12-21 | vector GeoJSON | CC BY 4.0 (not re-checked) |
+| Sentinel-2 L2A harmonised + Cloud Score+ | Google Earth Engine, project peatland-catchment (COPERNICUS/S2_SR_HARMONIZED, GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED) | composite fetched via getDownloadURL tiles | Copernicus open licence |
 
 ## Progress
 
@@ -152,7 +157,20 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       mire_poly_drained_pct, near_natural_mire_km2
 - [x] Results: peat 45% of land (129 km2), 69% of mire drained, ditch density 110 m/ha;
       cross-checks r = 0.93 / 0.84 / 0.90. Figure outputs/figures/unit_landuse.png
-- Next: Stage 5 (Sentinel-2 condition via GEE), starts with decision 6 (indices, season)
-### Stage 5 - Sentinel-2 condition (not started)
+### Stage 5 - Sentinel-2 condition (complete 2026-12-21)
+- [x] GEE project `peatland-catchment` (Sam's, separate from the methane project); login
+      already on the machine. New project has no asset root, so no batch export to asset
+- [x] Decisions 6a-6e (planning/DECISIONS.md)
+- [x] src/05_s2_condition.py: composite of MGRS tile 35VLL only (AOI is in 3 overlapping
+      tiles; using all double-counts passes), fetched as 400 px tiles, 6 in parallel
+      (bigger tiles hit "User memory limit exceeded"), about 20 min; condition step < 2 min
+- [x] GTK group lists and exact regridding (on_grid) moved to src/utils.py (shared by 04, 05)
+- [x] Outputs: data/s2/s2_composite.tif (ndvi, ndmi, n_clear), condition.tif;
+      data/stats/unit_s2.gpkg/.csv (ndvi_excess*, moist_anom_open*, mire areas)
+- [x] Results: NDVI excess vs drained share r = 0.55, vs naturalness -0.59. NDMI fails
+      under dense canopy (NDVI > 0.75, 78% of drained peat); open-mire moisture anomaly
+      weak (r -0.16) and confounded by natural dry bog surfaces. Figure
+      outputs/figures/s2_condition.png
+- Next: Stage 6 (prioritisation), starts with decision 7 (ranking scheme)
 ### Stage 6 - Restoration prioritisation (not started)
 ### Stage 7 - README (not started)
