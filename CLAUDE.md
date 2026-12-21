@@ -51,7 +51,8 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | 1 | AOI | A: Lestijärvi lake headwaters, Central Ostrobothnia | 2026-12-18 |
 | 1b | AOI shape | SYKE lake catchment of Lestijärvi (366 km2) + buffer | 2026-12-18 |
 | 1c | AOI buffer | 2 km; bbox [374100, 7023200, 402500, 7055500] | 2026-12-18 |
-| 2 | Flow routing library | open | |
+| 2 | Flow routing library | WhiteboxTools 2.4.0 | 2026-12-18 |
+| 2b-g | Stage 2 method (delegated to Claude) | Mask lakes; burn NLS streams at roads (40 m); least-cost breach dist 100, max_cost 50; lakes back at shore level; fill + fix flats; D8; streams 2 ha | 2026-12-21 |
 | 3 | Pour point / catchment definition | open | |
 | 4 | Peatland / drainage data source | open | |
 | 5 | Validation source | SYKE catchment division (to confirm access) | |
@@ -69,7 +70,7 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | SYKE river network (uomaverkosto) | wwwd3.ymparisto.fi/d3/gis_data/spesific/uomaverkosto.zip | Shapefile zip, 75 MB | CC BY 4.0 |
 | GTK/Luke peatland site type + land use (MaaTi, 2023) | GTK Hakku (JS page, not yet confirmed) | 10 m raster | unconfirmed |
 | Luke drained peatland forest stands (Zenodo 15260366) | zenodo.org/records/15260366 | File GDB zip, 659 MB, includes ditch spacing / drainage intensity | CC BY 4.0 |
-| NLS Topographic Database (mire areas, small watercourses/ditches) | OGC API Features (NLS API key) | vector | CC BY 4.0 (not re-checked) |
+| NLS Topographic Database (lakes jarvi, streams/ditches virtavesikapea, roads tieviiva, mires) | OGC API Features `avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1` (NLS API key, bbox + crs params, paged) - working 2026-12-21 | vector GeoJSON | CC BY 4.0 (not re-checked) |
 
 ## Progress
 
@@ -98,7 +99,7 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       112.97-203.05 m. Lake surface is flat in the DEM (~140 m); uplands to the SW.
       Figure: outputs/figures/dem_aoi_overview.png
 - Next: Stage 2 (conditioning + flow routing), starts with decision 2 (library).
-### Stage 2 - Hydrological conditioning and flow routing (in progress)
+### Stage 2 - Hydrological conditioning and flow routing (complete 2026-12-21)
 - [x] Concepts explained (D8, accumulation, pits/flats/DEM dams, fill vs breach)
 - [x] Decision 2: WhiteboxTools v2.4.0 (binary in .venv/Lib/site-packages/whitebox)
 - [x] src/02a_conditioning_demo.py on 2 x 2 km patch (376000 7027300 378000 7029300):
@@ -106,8 +107,24 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       ditches + 2 ponds). Fill changed 19.4% px; breach(dist 100)+fill changed 9.3%, mean
       3 cm. Filled flats give parallel-stripe flow artefacts; breaching mostly avoids them.
       Figure outputs/figures/conditioning_demo.png
-- [ ] Decision: conditioning approach (presented, awaiting Sam)
-- [ ] Then: breach parameters, lake/flat handling, stream threshold
+- [x] Conditioning: breach then fill (D2b); breach dist 100 cells (D2c)
+- [x] Full-AOI breach stalled (>84 min): hydro-flattened lakes. Sam delegated the rest of
+      the Stage 2 method to Claude (literature-based; details + sources in
+      planning/DECISIONS.md D2d-D2g): NLS Topographic Database lakes (jarvi), streams
+      (virtavesikapea) and roads (tieviiva) via OGC API Features; burn streams at roads
+      (40 m) -> mask lakes -> least-cost breach (dist 100, max_cost 50, calibrated so
+      culverts breach and esker kettle holes fill) -> lakes back at lowest shore level ->
+      fill + fix flats -> D8 -> accumulation -> streams >= 2 ha (Lidberg 2019)
+- [x] Gotchas: WBT cannot read PREDICTOR=3 TIFFs; WBT can panic with exit 0 (WbtLog
+      check); BurnStreamsAtRoads writes nodata next to nodata lakes (burn before masking;
+      land-nodata check after each step)
+- [x] src/02_flow_routing.py: about 20 min total. Outputs in data/flow/ (dem_conditioned,
+      d8_pointer, flow_acc_m2, streams, lake_mask, deep_cuts.gpkg)
+- [x] Validation: Lestijarvi outlet upstream area 363.13 km2 vs SYKE 366.24 (-0.8%);
+      catchment IoU vs SYKE 0.972 (main difference 3.8 km2 of flat ditched peat by the
+      outlet, ditch-controlled divide); 2 ha streams 55-59% within 6-10 m of NLS lines.
+      Figure outputs/figures/flow_accumulation.png
+- Next: Stage 3 (catchment delineation), starts with decision 3 (pour points / units)
 ### Stage 3 - Catchment delineation (not started)
 ### Stage 4 - Land use and peatland share (not started)
 ### Stage 5 - Sentinel-2 condition (not started)

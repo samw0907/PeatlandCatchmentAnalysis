@@ -25,6 +25,23 @@ nls:
   tiles_y: 3
   poll_seconds: 10
   pause_between_jobs_seconds: 5
+  # Topographic Database (OGC API Features); lake polygons are masked out of the DEM
+  features_api: "https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1"
+  lake_collection: "jarvi"
+  stream_collection: "virtavesikapea"
+  road_collection: "tieviiva"
+
+flow:
+  # Mapped streams are burned through road embankments up to this width (culverts)
+  road_burn_width_m: 40
+  breach_dist_cells: 100
+  # Depressions whose cheapest breach costs more (summed lowering, m) are filled instead;
+  # keeps 99.9% of road-ditch crossings as breaches, stops cuts through esker ridges
+  breach_max_cost: 50
+  # Breach cuts deeper than this are written out as points for inspection
+  deep_cut_flag_m: 1.0
+  # Upstream area for stream initiation (Lidberg et al. 2019, Swedish national optimum)
+  stream_threshold_ha: 2
 
 paths:
   data: data
@@ -33,4 +50,6 @@ paths:
   aoi_dir: data/aoi
   syke_dir: data/raw/syke
   dem_raw_dir: data/raw/dem
+  nls_dir: data/raw/nls
   dem_dir: data/dem
+  flow_dir: data/flow

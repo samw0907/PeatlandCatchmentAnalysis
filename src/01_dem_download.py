@@ -128,12 +128,13 @@ def main():
 
 def mosaic(tile_paths, bbox, dest):
     # Tiles share the 2 m grid, so each is written straight into its window: no resampling.
+    # No floating-point predictor: the WhiteboxTools GeoTIFF reader does not support it.
     x0, y0, x1, y1 = bbox
     width, height = round((x1 - x0) / RES), round((y1 - y0) / RES)
     profile = dict(
         driver="GTiff", dtype="float32", count=1, crs="EPSG:3067", nodata=-9999.0,
         width=width, height=height, transform=from_origin(x0, y1, RES, RES),
-        tiled=True, blockxsize=512, blockysize=512, compress="deflate", predictor=3,
+        tiled=True, blockxsize=512, blockysize=512, compress="deflate",
         BIGTIFF="IF_SAFER",
     )
     tmp = dest.with_suffix(".part.tif")
