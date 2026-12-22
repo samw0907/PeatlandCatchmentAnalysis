@@ -218,20 +218,37 @@ def validate(cfg, f, streams_gpkg, out_fig):
     a = acc[:h, :w].reshape(h // step, step, w // step, step).max(axis=(1, 3)) / 1e4
     thr = cfg["flow"]["stream_threshold_ha"]
     b = cfg["aoi"]["bbox"]
+    # Size classes in km2; larger channels drawn thicker (dilated) and darker on top.
+    classes = [(thr / 100, f"{thr} ha - 1 km2", "#c6dbef", 0),
+               (1, "1 - 10 km2", "#6baed6", 1),
+               (10, "10 - 100 km2", "#2171b5", 2),
+               (100, "> 100 km2", "#08306b", 3)]
+    canvas = np.zeros(a.shape, np.uint8)
+    for k, (lo_km2, _, _, grow) in enumerate(classes, 1):
+        m = a >= lo_km2 * 100
+        canvas[ndimage.binary_dilation(m, iterations=grow) if grow else m] = k
+    cmap = matplotlib.colors.ListedColormap(["white"] + [c[2] for c in classes])
     fig, ax = plt.subplots(figsize=(9, 10))
-    im = ax.imshow(np.log10(np.where(a >= thr, a, np.nan)), cmap="viridis_r",
-                   extent=(b[0], b[0] + w * 2, b[3] - h * 2, b[3]),
-                   vmin=np.log10(thr), vmax=4.5, interpolation="nearest")
-    gpd.read_file(path(cfg, "nls_dir") / "lakes.gpkg").plot(ax=ax, color="lightsteelblue")
+    ax.imshow(canvas, cmap=cmap, vmin=0, vmax=len(classes),
+              extent=(b[0], b[0] + w * 2, b[3] - h * 2, b[3]), interpolation="nearest")
+    gpd.read_file(path(cfg, "nls_dir") / "lakes.gpkg").plot(ax=ax, color="#b7c9e2")
+    handles = [matplotlib.patches.Patch(color=c[2], label=c[1]) for c in classes]
     gpd.read_file(path(cfg, "aoi_dir") / "lake_catchment.gpkg").boundary.plot(
         ax=ax, color="darkorange", lw=1.5)
-    ax.plot(pt.x, pt.y, "r^", ms=8, label="SYKE lake outlet")
+    handles.append(matplotlib.lines.Line2D([], [], color="darkorange", lw=1.5,
+                                           label="SYKE catchment"))
+    ours = path(cfg, "catchment_dir") / "catchment.gpkg"
+    if ours.exists():
+        gpd.read_file(ours).boundary.plot(ax=ax, color="black", lw=0.9, ls="--")
+        handles.append(matplotlib.lines.Line2D([], [], color="black", lw=0.9, ls="--",
+                                               label="This study (D8)"))
+    ax.plot(pt.x, pt.y, "r^", ms=8)
+    handles.append(matplotlib.lines.Line2D([], [], color="red", marker="^", ls="",
+                                           label="SYKE lake outlet"))
     ax.set_xlim(b[0], b[2])
     ax.set_ylim(b[1], b[3])
-    ax.legend(loc="lower right")
-    ax.set_title(f"D8 upstream area, cells >= {thr} ha (streams); "
-                 "orange = SYKE Lestijarvi catchment")
-    fig.colorbar(im, ax=ax, shrink=0.6, label="log10 upstream area (ha)")
+    ax.legend(handles=handles, loc="lower right", title="Upstream area", fontsize=8)
+    ax.set_title("Derived stream network by upstream area, and catchment vs SYKE")
     fig.tight_layout()
     fig.savefig(out_fig, dpi=150)
     print(f"Figure: {out_fig}")
