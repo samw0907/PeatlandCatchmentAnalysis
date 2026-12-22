@@ -1,49 +1,127 @@
 # Peatland Catchment Restoration Prioritisation | Ostrobothnia, Finland
 
-Where in a lake catchment would peatland restoration do the most good? This project builds
-a reproducible answer for the Lestijärvi lake catchment (363 km², Central Ostrobothnia).
-It goes from a 2 m LiDAR elevation model to a ranked shortlist of sub-catchments, using
-open Finnish data and Sentinel-2.
+Where in a lake catchment would peatland restoration do the most good? This project
+answers that for the Lestijärvi lake catchment (363 km², Central Ostrobothnia) with a
+reproducible screening pipeline built only on open data:
 
-**Pipeline:** NLS 2 m DEM → hydrological conditioning and D8 flow routing → 169
-catchment units → peatland, drainage and land use per unit → Sentinel-2 condition
-relative to intact mire → weighted priority index with weight sensitivity analysis.
+- the National Land Survey of Finland's 2 m LiDAR elevation model
+- the Finnish peatland site-type and land-cover maps
+- five summers of Sentinel-2 imagery
+
+It delineates 169 sub-catchments, measures how much drained peat each one holds, how
+degraded that peat looks from space, how feasible it is to restore and how directly it
+drains into the lake. It then ranks the sub-catchments, with a test of how much the
+ranking depends on the weights chosen. The practical use is screening: narrowing a
+catchment down to a robust shortlist of places worth field checks and restoration
+planning.
+
+## Key numbers
+
+| | |
+|---|---|
+| Lake catchment | 363 km² (286 km² land, 76 km² lakes; Lestijärvi itself 65 km²) |
+| Elevation data | NLS 2 m LiDAR DEM, 14,200 × 16,150 cells |
+| Agreement with the official SYKE catchment | area −0.8%, overlap (IoU) 0.97 |
+| Catchment units | 169 stream-link sub-catchments, median 1.46 km² |
+| Peat | 129 km² (45% of land), of which 69% of mire area drained |
+| Ditch density | 110 m/ha |
+| Sentinel-2 | 254 scenes, summers 2021–2025, median 97 clear views per pixel |
+| Priority units | 17 in the top 10%; 6 robust under most weightings |
+
+## Key findings
+
+- **Drainage dominates.** Most of the catchment's mire has been ditched for forestry.
+  The intact mire that remains is concentrated in the south-west.
+- **The delineation holds up.** It matches the official SYKE catchment to within 0.8%.
+  The only notable difference is a 3.8 km² strip of flat, ditched peat where ditches
+  decide the divide.
+- **What Sentinel-2 can see.** Drained mire is clearly greener and more wooded than
+  intact mire of the same type. This "NDVI excess" agrees with independent map data:
+  r = 0.55 with drained share and r = −0.59 with GTK mire naturalness.
+- **What it can't see.** Optical moisture (NDMI) only detects drainage on open and
+  sparse mire. Under dense canopy, which covers 78% of the drained peat, drained and
+  intact mire look the same.
+- **Robust priorities.** Six units stay in the top 10% in more than half of 10,000
+  random weightings: 79, 53, 68, 47, 51 and 123. The best, unit 79, is in the top 10% in
+  82% of runs. Typical priority units are heavily drained, nutrient-poor peat that still
+  carries mire vegetation, often next to remaining near-natural mire and draining
+  directly to the lake.
+
+## Headline figures
+
+**1. The catchment.** Drained peat (orange) covers most of the catchment's mire. The
+undrained mire that remains (green) is concentrated in the south-west.
+
+![Overview map](docs/figures/overview_map.png)
+
+**2. Restoration priority.** On the left, the score map with the top 17 units outlined
+and numbered by rank. In the middle, how often each unit lands in the top 10% across
+10,000 random weightings. On the right, what drives each top unit's score.
 
 ![Restoration priority](docs/figures/priority.png)
 
-## Key results
+**3. Source, pathway, receptor for the top unit.** Unit 79's drained, densely ditched
+peat (source) drains along a 15 km flow path (pathway) into Lestijärvi (receptor).
 
-- **Peat and drainage.** Peat covers 45% of the catchment's land (129 km²). 69% of the
-  mire area is drained, and ditch density is 110 m/ha.
-- **Catchment check.** The delineated lake catchment is within 0.8% of the official SYKE
-  catchment area (IoU 0.97).
-- **What Sentinel-2 can see.** Drained mire is clearly greener and more wooded than
-  intact mire of the same type. This "NDVI excess" agrees with the independent map data:
-  r = 0.55 with drained share and r = −0.59 with GTK mire naturalness.
-- **What it can't see.** An optical moisture index cannot detect ground wetness under
-  dense canopy. Drained and undrained mire separate by 0.02–0.04 NDMI on open and sparse
-  mire, but by less than 0.006 once NDVI is above 0.75. That covers 78% of the drained peat.
-- **Robust priorities.** Six units rank in the top 10% in more than half of 10,000
-  random weightings (79, 53, 68, 47, 51, 123). Nine are in the top 10% under all three
-  weight scenarios. They are mostly in the south-west and south of the catchment: heavily
-  drained, nutrient-poor peat that still carries mire vegetation, often next to
-  remaining near-natural mire.
+![Source pathway receptor](docs/figures/source_pathway_receptor.png)
 
-## Study area
+## Background and motivation
 
-Lestijärvi is a 65 km² lake in the Ostrobothnian peatland belt. Its catchment is a mix
-of forestry-drained peatland, mineral-soil forest and a few remaining open mires. The area
-of interest is the SYKE lake catchment plus a 2 km buffer, in EPSG:3067 (ETRS-TM35FIN).
+More than half of Finland's original mire area has been drained, most of it for
+forestry between the 1960s and 1980s. Drainage lowers the water table: the peat
+oxidises and releases carbon, trees move onto former open mire, and mire habitats are
+lost. Drained peatland also exports nutrients, suspended solids and dissolved organic
+carbon to streams and lakes, which contributes to the browning and eutrophication of
+Finnish lakes.
 
-![DEM overview](docs/figures/dem_aoi_overview.png)
+Restoration, mostly by blocking or filling ditches to raise the water table, is now
+driven by three things:
+- the EU Nature Restoration Regulation
+- Finland's Helmi habitats programme
+- water protection and climate goals
+
+Resources are limited, so planners need to know *where* restoration pays off most.
+
+This project uses a **source–pathway–receptor** framing from water protection:
+- **Source:** drained peat that releases water, nutrients and carbon.
+- **Pathway:** the ditch and stream network that carries them.
+- **Receptor:** the lake that receives them.
+
+A catchment unit is a strong restoration candidate when:
+1. the source is large and degraded (need),
+2. restoration is likely to succeed at low cost (feasibility), and
+3. the gain reaches the lake directly or supports remaining intact mire (benefit).
+
+## Study area and data
+
+Lestijärvi is a 65 km² lake in the Ostrobothnian peatland belt (63.5°N, 24.7°E). Its
+catchment is a mix of forestry-drained peatland, mineral-soil forest, a few remaining
+open mires and small areas of farmland and peat fields. The area of interest is the
+SYKE lake catchment plus a 2 km buffer. Everything is in EPSG:3067 (ETRS-TM35FIN).
+
+| Data | Resolution | Date | Source and access | Licence |
+|---|---|---|---|---|
+| Elevation model 2 m | 2 m grid, LiDAR | scanning year varies by map sheet | National Land Survey of Finland (NLS), OGC API Processes: `avoin-paikkatieto.maanmittauslaitos.fi/tiedostopalvelu/ogcproc/v1/` (free API key) | CC BY 4.0 |
+| Topographic Database: lakes, streams and ditches, roads | vector, 1:5,000–1:10,000 | accessed Dec 2026 | NLS, OGC API Features: `avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1` | CC BY 4.0 |
+| Catchment division (5 levels) | vector, from a 10 m DEM | current | Finnish Environment Institute (SYKE), WFS: `paikkatiedot.ymparisto.fi/geoserver/inspire_hy/wfs` | CC BY 4.0 |
+| CORINE Land Cover 2018, Finland | 20 m | 2018 | SYKE: `wwwd3.ymparisto.fi/d3/Static_rs/spesific/clc2018_fi20m.zip` | CC BY 4.0 |
+| Peatland site types of Finland 1.0 | 10 m | 2023 | Geological Survey of Finland (GTK) and Natural Resources Institute Finland (Luke), via GTK Hakku: `hakku.gtk.fi` | CC BY 4.0 |
+| Mire naturalness classification | vector polygons | current | GTK, ArcGIS REST: `gtkdata.gtk.fi/arcgis/rest/services/Turvevarat/Soiden_luonnontilaisuusluokitus/MapServer/0` | CC BY 4.0 |
+| Sentinel-2 L2A (harmonised) | 10 m / 20 m | 15 Jun – 31 Aug, 2021–2025 | Copernicus/ESA via Google Earth Engine: `COPERNICUS/S2_SR_HARMONIZED` | Copernicus open data terms |
+| Cloud Score+ | 10 m | as Sentinel-2 | Google, via Earth Engine: `GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED` | see the Earth Engine data catalogue |
+
+Contains modified Copernicus Sentinel data 2021–2025. Contains data from the National Land
+Survey of Finland, the Finnish Environment Institute and the Geological Survey of Finland.
 
 ## Method
 
 ### 1. Elevation data (`src/00_aoi_setup.py`, `src/01_dem_download.py`)
-- **DEM:** NLS 2 m DEM, downloaded through the NLS OGC API Processes service as 12 bbox
-  tiles and mosaicked to 14,200 × 16,150 cells.
+- **DEM:** the NLS 2 m DEM, downloaded as 12 bbox tiles through the NLS OGC API Processes
+  service and mosaicked.
 - **Catchment:** the SYKE lake catchment is traced from level-5 catchment units over WFS
   (366.2 km²).
+
+![DEM overview](docs/figures/dem_aoi_overview.png)
 
 ### 2. Conditioning and flow routing (`src/02_flow_routing.py`, WhiteboxTools 2.4.0)
 At 2 m, road embankments act as dams and lakes are flat, hydro-flattened surfaces. Both
@@ -62,15 +140,17 @@ break standard flow routing. The approach follows Lindsay (2016), Lidberg et al.
    threshold (Lidberg et al. 2019).
 
 **Validation:** the outlet's upstream area is 363.13 km², against 366.24 km² from SYKE
-(−0.8%). The main difference is 3.8 km² of flat, ditched peat near the outlet, where
-ditches control the divide.
+(−0.8%). The derived streams lie within 10 m of a mapped NLS stream or ditch for 59% of
+their cells.
 
-![Flow accumulation](docs/figures/flow_accumulation.png)
+![Stream network and catchment validation](docs/figures/flow_accumulation.png)
 
 ### 3. Catchment units (`src/03_catchments.py`)
 - **Units:** stream-link sub-catchments for links of at least 1 km². Lakes of 10 ha or
   more form unit boundaries, with shoreline inter-basins between them. Units under
   0.1 km² are merged into a neighbour.
+- **Why this size:** units of about 1–3 km² are comparable to individual ditch
+  networks, and fine enough to separate drained from intact areas.
 - **Result:** 169 units, median 1.46 km². Each records its downstream unit.
 - **Check:** units nest 98% (median) inside SYKE level-5 units.
 
@@ -95,10 +175,9 @@ ditches control the divide.
 ![Land use per unit](docs/figures/unit_landuse.png)
 
 ### 5. Sentinel-2 condition (`src/05_s2_condition.py`, Google Earth Engine)
-- **Composite:** Sentinel-2 L2A, 15 June – 31 August, 2021–2025, median. Clouds are
-  masked with Cloud Score+ (cs_cdf ≥ 0.6), leaving a median of 97 clear acquisitions per
-  pixel. Only MGRS tile 35VLL is used: the area lies where three tiles overlap, and using
-  all of them counts every pass two or three times.
+- **Composite:** median of 15 June – 31 August, 2021–2025. Clouds are masked with
+  Cloud Score+ (cs_cdf ≥ 0.6). Only MGRS tile 35VLL is used: the area lies where three
+  tiles overlap, and using all of them counts every pass two or three times.
 - **Indices:** NDVI (greenness) and NDMI (moisture, B8A/B11).
 - **Reference curves:** under trees, NDMI mostly measures canopy water. So for each mire
   group, a reference curve NDMI = f(NDVI) is built from *undrained* pixels, as binned
@@ -106,9 +185,8 @@ ditches control the divide.
 - **Moisture anomaly:** observed NDMI minus the reference value at the same greenness.
   Negative means drier than intact mire that looks the same.
 - **NDVI excess:** observed NDVI minus the intact median for that mire group.
-- **Per-unit values:** the moisture anomaly is kept only on open and sparse mire
-  (NDVI < 0.75) and flagged as low confidence. NDVI excess is the main condition
-  indicator.
+- **Per-unit values:** NDVI excess is the main condition indicator. The moisture anomaly
+  is kept only on open and sparse mire (NDVI < 0.75) and flagged as low confidence.
 
 ![Sentinel-2 condition](docs/figures/s2_condition.png)
 
@@ -135,6 +213,16 @@ alongside:
 combinations (Dirichlet), including the low-confidence moisture indicator. For each unit
 we report its median rank and the share of runs in which it lands in the top 10%.
 
+**Why these indicators.** Ditch density and the naturalness score were left out because
+they largely repeat drained share (r = 0.65 and −0.76). Including them would count
+drainage two or three times.
+
+### 7. Summary figures (`src/07_summary_figures.py`)
+The overview map and the source–pathway–receptor map above. The flow path is traced
+along the D8 directions from the unit outlet to the lake.
+
+## Results and validation
+
 **Top 10% (main scenario).** Full table: [docs/results/unit_priority.csv](docs/results/unit_priority.csv).
 
 | Rank | Unit | Score | In top 10% of random weightings | Drained share of mire | Drained mire km² | Near-natural mire km² |
@@ -157,8 +245,24 @@ we report its median rank and the share of runs in which it lands in the top 10%
 | 16 | 50 | 0.65 | 38% | 97% | 1.38 | 0.00 |
 | 17 | 89 | 0.65 | 12% | 65% | 0.50 | 0.00 |
 
-Scores are tightly packed (0.76 to 0.65 across the top 17). The robustness columns
-matter more than the exact order.
+**How robust is the ranking?**
+- Scores are tightly packed (0.76 to 0.65 across the top 17), so robustness matters more
+  than the exact order.
+- Nine units are in the top 10% under all three scenarios: 36, 42, 47, 50, 51, 59, 79,
+  123 and 145.
+- Rank correlation between the equal and water-protection scenarios is 0.93. Need-first
+  differs most (0.74): it puts more weight on drainage extent and less on feasibility.
+
+**How far can each step be trusted?**
+- **Flow routing and units:** validated against SYKE (area −0.8%, IoU 0.97, 98% nesting).
+- **Peat and drainage statistics:** three independent sources agree (r = 0.84–0.93).
+- **Sentinel-2 condition:** checked against intact mire of the same type. Drained räme
+  comes out 0.07 greener than undrained räme, and drained neva 0.04 drier than undrained
+  neva. Under dense canopy the moisture signal disappears (difference under 0.006), which
+  is why it was given weight 0 in the main ranking.
+- **A caution from the checks:** some of the driest open-mire values come from bogs that
+  GTK maps as undrained but that sit in partly ditched mire complexes. Natural dry bog
+  surfaces and nearby ditching can look alike.
 
 ## Limitations
 
@@ -218,32 +322,26 @@ py -3.14 -m venv .venv
 | `04_landuse_stats.py` | CORINE fetch (first run, 273 MB), GTK, ditches, naturalness | about 1 min |
 | `05_s2_condition.py` | Sentinel-2 composite (Earth Engine) and condition | about 25 min |
 | `06_prioritise.py` | Ranking, scenarios, sensitivity | seconds |
+| `07_summary_figures.py` | Overview and source–pathway–receptor figures | about 1 min |
 
 `02a_conditioning_demo.py` is a small teaching demo comparing fill and breach on a
 2 × 2 km patch.
 
 Outputs go to `data/` and `outputs/` (both gitignored). The figures and the priority
-table above are copies in `docs/`.
-
-## Data and licences
-
-| Data | Source | Licence |
-|---|---|---|
-| Elevation model 2 m, Topographic Database (lakes, streams, roads) | National Land Survey of Finland | CC BY 4.0 |
-| Catchment division, CORINE Land Cover 2018 | Finnish Environment Institute (SYKE) | CC BY 4.0 |
-| Peatland site types of Finland 2023 | Geological Survey of Finland (GTK) and Natural Resources Institute Finland (Luke) | CC BY 4.0 |
-| Mire naturalness classification | GTK | GTK open data licence (CC BY 4.0) |
-| Sentinel-2 L2A, Cloud Score+ | Copernicus / ESA, via Google Earth Engine | Copernicus open data terms |
-
-Contains modified Copernicus Sentinel data 2021–2025. Contains data from the National Land
-Survey of Finland, the Finnish Environment Institute and the Geological Survey of Finland.
+table in this README are copies in `docs/`.
 
 ## References
+
+Methods and tools
+- Gorelick, N. et al. (2017). Google Earth Engine: Planetary-scale geospatial analysis for
+  everyone. *Remote Sensing of Environment* 202, 18–27.
 - Lidberg, W., Nilsson, M., Lundmark, T., Ågren, A. M. (2017). Evaluating preprocessing
   methods of digital elevation models for hydrological modelling. *Hydrological
   Processes* 31, 4660–4668.
 - Lidberg, W. et al. (2019). *Hydrology and Earth System Sciences Discussions*,
   hess-2019-34 (stream initiation thresholds on high-resolution DEMs; 2 ha optimum).
+- Lindsay, J. B. (2016). Whitebox GAT: A case study in geomorphometric analysis.
+  *Computers & Geosciences* 95, 75–84. (WhiteboxTools)
 - Lindsay, J. B. (2016). Efficient hybrid breaching-filling sink removal methods for flow
   path enforcement in digital elevation models. *Hydrological Processes* 30, 846–857.
 - Niemi, M. T. (2021). *Silva Fennica* 55(5), article 10557.
@@ -252,3 +350,5 @@ Survey of Finland, the Finnish Environment Institute and the Geological Survey o
   *Remote Sensing of Environment* 242, 111736.
 - Pasquarella, V. J. et al. (2023). Comprehensive quality assessment of optical satellite
   imagery using weakly supervised video learning (Cloud Score+). CVPR Workshops.
+
+Datasets: see the table in [Study area and data](#study-area-and-data).

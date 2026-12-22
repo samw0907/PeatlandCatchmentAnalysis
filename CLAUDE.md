@@ -189,3 +189,9 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 - [x] Figures copied to docs/figures/ (6); priority table to docs/results/unit_priority.csv
 - [x] CORINE download + clip scripted in 04 (fetch_corine, runs only if clipped files are
       missing; not yet tested on a fresh download)
+- [x] Revised to the plan outline (2026-12-22): key numbers, headline figures, background
+      (source-pathway-receptor), full data table, results and validation. New
+      src/07_summary_figures.py: overview_map.png, source_pathway_receptor.png (unit 79,
+      15.2 km flow path). Flow figure redrawn with size classes + our catchment vs SYKE.
+      GTK stays a manual Hakku download (Sam). Possible extensions section left as is.
+- Open: Niemi 2021 and Lidberg 2019 titles; check image links render after push
