@@ -183,5 +183,9 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       p_top10, raw_* and x_* indicators); figure outputs/figures/priority.png
 - [x] Results: top 17 = top 10%; robust core 79, 53, 68, 47, 51, 123; scores packed
       (0.76 to 0.65 across the top 17), so report robustness rather than exact rank
-- Next: Stage 7 (README with figures in docs/figures/)
-### Stage 7 - README (not started)
+### Stage 7 - README (complete 2026-12-21, pending Sam's review)
+- [x] README.md: summary, key results, method per stage, top-17 table, limitations,
+      extensions, run instructions, data licences and attribution, references
+- [x] Figures copied to docs/figures/ (6); priority table to docs/results/unit_priority.csv
+- [x] CORINE download + clip scripted in 04 (fetch_corine, runs only if clipped files are
+      missing; not yet tested on a fresh download)

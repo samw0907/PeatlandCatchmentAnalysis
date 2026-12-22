@@ -5,7 +5,8 @@ Sources (see planning/DECISIONS.md D4, D4b):
 - GTK/Luke Peatland site types of Finland 1.0/2023 (10 m): site type + drained/undrained,
   grouped into mire group (korpi / rame / neva-letto / turvekangas / peat field) and
   fertility (rich / medium / poor).
-- CORINE Land Cover 2018 FI (20 m): general land use.
+- CORINE Land Cover 2018 FI (20 m): general land use (national zip downloaded and clipped
+  to the AOI on first run).
 - NLS narrow watercourses (< 2 m): ditch density, m per ha of land.
 - GTK mire naturalness classification polygons: area-weighted naturalness class (0-5)
   and drainage %.
@@ -71,9 +72,41 @@ def fetch_naturalness(url, bbox, out_path):
     return g
 
 
+def fetch_corine(cfg):
+    """Download the national CORINE 2018 zip (273 MB), clip to the AOI bbox, write the class
+    table, delete the zip. Skipped when the clipped files exist."""
+    lu = cfg["landuse"]
+    out, cls_out = ROOT / lu["corine"], ROOT / lu["corine_classes"]
+    if out.exists() and cls_out.exists():
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    zp = out.parent / "clc2018_fi20m.zip"
+    if not zp.exists():
+        print("Downloading CORINE 2018 national zip (273 MB)", flush=True)
+        with requests.get(lu["corine_url"], stream=True, timeout=600) as r:
+            r.raise_for_status()
+            with open(zp, "wb") as f:
+                for chunk in r.iter_content(1 << 20):
+                    f.write(chunk)
+    with rasterio.open(f"/vsizip/{zp.as_posix()}/Clc2018_FI20m.tif") as src:
+        win = from_bounds(*cfg["aoi"]["bbox"], transform=src.transform)
+        win = win.round_offsets().round_lengths()
+        a = src.read(1, window=win)
+        profile = dict(driver="GTiff", dtype="uint8", count=1, width=a.shape[1],
+                       height=a.shape[0], crs="EPSG:3067", nodata=src.nodata,
+                       transform=src.window_transform(win), tiled=True, blockxsize=512,
+                       blockysize=512, compress="deflate")
+    with rasterio.open(out, "w", **profile) as dst:
+        dst.write(a, 1)
+    gpd.read_file(f"/vsizip/{zp.as_posix()}/Clc2018_FI20m.tif.vat.dbf").drop(
+        columns="geometry", errors="ignore").to_csv(cls_out, index=False)
+    zp.unlink()
+
+
 def main():
     t0 = time.time()
     cfg = load_config()
+    fetch_corine(cfg)
     lu = cfg["landuse"]
     cdir = path(cfg, "catchment_dir")
     sdir = path(cfg, "stats_dir")
