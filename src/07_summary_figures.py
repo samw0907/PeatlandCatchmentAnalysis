@@ -6,14 +6,22 @@
 2. Source - pathway - receptor map for the top-ranked unit: drained peat and ditches in
    the unit (source), the D8 flow path from the unit outlet to Lestijarvi (pathway), the
    lake (receptor).
-Outputs: outputs/figures/overview_map.png, outputs/figures/source_pathway_receptor.png.
+3. NLS orthophotos (1 m, open WMTS, NLS API key) of the three top-ranked units, as a
+   visual check of the ranking.
+Outputs: docs/figures/overview_map.png, source_pathway_receptor.png, top_units_orthophoto.png.
 """
+import io
+import os
+
 import geopandas as gpd
 import matplotlib
 import numpy as np
 import pandas as pd
 import rasterio
+import requests
+from dotenv import load_dotenv
 from matplotlib.patches import Patch
+from PIL import Image
 from matplotlib.lines import Line2D
 from rasterio.features import rasterize
 from shapely.geometry import LineString
@@ -213,7 +221,8 @@ def spr(cfg, out):
     txt = (f"Unit {uid}\n"
            f"Land area: {top.area_km2:.2f} km2\n"
            f"Drained share of mire: {top.raw_drained_share:.0f}%\n"
-           f"Drained mire: {top.raw_drained_mire_km2:.2f} km2\n"
+           f"Drained mire: {top.raw_drained_mire_land_share * top.land_km2:.2f} km2 "
+           f"({100 * top.raw_drained_mire_land_share:.0f}% of land)\n"
            f"Nutrient-poor share of drained mire: {100 * top.raw_poor_share:.0f}%\n"
            f"Still mire vegetation (not turvekangas): {100 * top.raw_not_turvekangas_share:.0f}%\n"
            f"Ditch density: {lu.ditch_m_per_ha:.0f} m/ha\n"
@@ -229,14 +238,68 @@ def spr(cfg, out):
     print(f"unit {uid}: flow path {flow.length / 1000:.1f} km")
 
 
+WMTS = ("https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/ortokuva/default/"
+        "ETRS-TM35FIN/{z}/{row}/{col}.jpg")
+WMTS_ORIGIN = (-548576.0, 8388608.0)
+
+
+def orthophoto(bounds, z=13):
+    """Mosaic NLS orthophoto tiles (ETRS-TM35FIN tile matrix; z=13 is 1 m/px)."""
+    load_dotenv(ROOT / ".env")
+    key = os.environ["NLS_API_KEY"]
+    res = 8192 / 2 ** z
+    span = 256 * res
+    x0, y0, x1, y1 = bounds
+    c0, c1 = int((x0 - WMTS_ORIGIN[0]) // span), int((x1 - WMTS_ORIGIN[0]) // span)
+    r0, r1 = int((WMTS_ORIGIN[1] - y1) // span), int((WMTS_ORIGIN[1] - y0) // span)
+    img = np.zeros(((r1 - r0 + 1) * 256, (c1 - c0 + 1) * 256, 3), np.uint8)
+    with requests.Session() as sess:
+        for r in range(r0, r1 + 1):
+            for c in range(c0, c1 + 1):
+                resp = sess.get(WMTS.format(z=z, row=r, col=c), params={"api-key": key},
+                                timeout=60)
+                resp.raise_for_status()
+                tile = np.asarray(Image.open(io.BytesIO(resp.content)).convert("RGB"))
+                img[(r - r0) * 256:(r - r0 + 1) * 256, (c - c0) * 256:(c - c0 + 1) * 256] = tile
+    ext = (WMTS_ORIGIN[0] + c0 * span, WMTS_ORIGIN[0] + (c1 + 1) * span,
+           WMTS_ORIGIN[1] - (r1 + 1) * span, WMTS_ORIGIN[1] - r0 * span)
+    return img, ext
+
+
+def top_units_photo(cfg, out, n=3):
+    sdir, cdir = path(cfg, "stats_dir"), path(cfg, "catchment_dir")
+    pr = pd.read_csv(sdir / "unit_priority.csv").sort_values("rank_main").head(n)
+    units = gpd.read_file(cdir / "units.gpkg")
+    fig, axs = plt.subplots(1, n, figsize=(6 * n, 6.6))
+    for ax, row in zip(axs, pr.itertuples()):
+        u = units[units.unit_id == row.unit_id]
+        x0, y0, x1, y1 = u.total_bounds
+        pad = 0.08 * max(x1 - x0, y1 - y0)
+        img, ext = orthophoto((x0 - pad, y0 - pad, x1 + pad, y1 + pad))
+        ax.imshow(img, extent=ext)
+        u.boundary.plot(ax=ax, color="#ff2a2a", linewidth=2)
+        ax.set_xlim(x0 - pad, x1 + pad)
+        ax.set_ylim(y0 - pad, y1 + pad)
+        ax.plot([x0, x0 + 500], [y0 - pad * 0.5] * 2, color="white", lw=3)
+        ax.text(x0 + 250, y0 - pad * 0.35, "500 m", color="white", ha="center", fontsize=9)
+        ax.set_title(f"Rank {row.rank_main}: unit {row.unit_id} ({row.land_km2:.2f} km2, "
+                     f"{row.raw_drained_share:.0f}% of mire drained)", fontsize=11)
+        ax.set_axis_off()
+    fig.suptitle("NLS orthophotos of the top-ranked units (unit boundary in red)", fontsize=12)
+    fig.tight_layout()
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+
+
 def main():
     cfg = load_config()
-    figdir = path(cfg, "outputs") / "figures"
-    figdir.mkdir(exist_ok=True)
+    figdir = path(cfg, "figures")
     overview(cfg, figdir / "overview_map.png")
     print(f"figure: {figdir / 'overview_map.png'}")
     spr(cfg, figdir / "source_pathway_receptor.png")
     print(f"figure: {figdir / 'source_pathway_receptor.png'}")
+    top_units_photo(cfg, figdir / "top_units_orthophoto.png")
+    print(f"figure: {figdir / 'top_units_orthophoto.png'}")
 
 
 if __name__ == "__main__":

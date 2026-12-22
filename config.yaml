@@ -38,8 +38,6 @@ flow:
   # Depressions whose cheapest breach costs more (summed lowering, m) are filled instead;
   # keeps 99.9% of road-ditch crossings as breaches, stops cuts through esker ridges
   breach_max_cost: 50
-  # Breach cuts deeper than this are written out as points for inspection
-  deep_cut_flag_m: 1.0
   # Upstream area for stream initiation (Lidberg et al. 2019, Swedish national optimum)
   stream_threshold_ha: 2
 
@@ -76,10 +74,6 @@ s2:
   years: [2021, 2025]
   season: ["06-15", "08-31"]
   scale_m: 10
-  # reference curve NDMI = f(NDVI) on undrained mire: median NDMI per NDVI bin
-  ref_bin_width: 0.01
-  # moisture anomaly per unit only on mire with NDVI below this (open/sparse canopy, D6e)
-  open_ndvi_max: 0.75
 
 prioritise:
   # indicators scaled 0-1 by min-max after clipping at these percentiles across units
@@ -92,12 +86,10 @@ prioritise:
       need: 0.35
       feasibility: 0.25
       benefit: 0.4
-      within: {lake_first: 0.4, drained_mire_km2: 0.4, near_natural_mire_km2: 0.2}
+      within: {lake_first: 0.4, drained_mire_land_share: 0.4, near_natural_mire_km2: 0.2}
   main_scenario: equal
-  # lake position: 1 = Lestijarvi first, this = another lake >= 10 ha first (D7d)
+  # lake position: 1 = Lestijarvi first, this = another lake >= 10 ha first
   via_other_lake_credit: 0.5
-  # open-mire moisture is low confidence (D6e): 0 in scenarios, sampled in Monte Carlo
-  moisture_weight: 0
   monte_carlo_runs: 10000
   top_share: 0.1
   seed: 42

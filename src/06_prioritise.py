@@ -1,19 +1,22 @@
 # src/06_prioritise.py
-"""Restoration priority ranking of catchment units (decisions D7a-D7c).
+"""Restoration priority ranking of catchment units.
 
-Weighted additive index over three groups of indicators, each scaled 0-1 (min-max after
-clipping at the 5th/95th percentile across units):
-- Need: drained share of mire; NDVI excess on drained mire (Stage 5); open-mire dryness
-  (minus the moisture anomaly; low confidence, weight 0 in the scenarios).
-- Feasibility: nutrient-poor share of drained mire; share of drained mire that is still
-  mire vegetation (not turvekangas).
-- Benefit: drained mire area; lake position (traced down the unit chain: 1 if the first
-  lake >= 10 ha is Lestijarvi, partial credit if another lake comes first and buffers,
-  0 for the outlet unit below the lake; D7d); near-natural mire area in the unit.
-Units with no drained mire score 0 on need and feasibility. Scenarios from config (main:
-equal group weights). Sensitivity: indicator weights drawn uniformly over the simplex
-(Dirichlet(1)); per unit the median rank and the share of runs in the top 10%.
-Outputs: data/stats/unit_priority.gpkg and .csv, outputs/figures/priority.png.
+Weighted additive index over three criteria. Each indicator is scaled 0-1 (min-max after
+clipping at the 5th/95th percentile across units, so single extreme units do not
+compress the rest):
+- Need: drained share of mire; NDVI excess on drained mire (Stage 5).
+- Feasibility: nutrient-poor share of drained mire; share of drained mire that still
+  carries mire vegetation (not turvekangas). Finnish practice favours restoring
+  nutrient-poor drained sites with poor tree growth (Simila et al. 2014).
+- Benefit: drained mire as a share of unit land (a share, so large units are not
+  favoured for their size); lake position (1 if the first lake >= 10 ha downstream is
+  Lestijarvi, partial credit if another lake comes first and retains part of the load,
+  0 for the outlet unit below the lake); near-natural mire area in the unit.
+Units with no drained mire score 0 on need and feasibility. Weighting scenarios come from
+config (main: equal criterion weights). Sensitivity: 10,000 indicator weight vectors drawn
+uniformly over the simplex (Dirichlet(1)); per unit the median rank and the share of runs
+in the top 10%.
+Outputs: data/stats/unit_priority.gpkg and .csv, docs/figures/priority.png.
 """
 import geopandas as gpd
 import matplotlib
@@ -29,10 +32,9 @@ MIRE = ["korpi", "rame", "neva", "turvekangas"]
 INDICATORS = {  # name: group
     "drained_share": "need",
     "ndvi_excess": "need",
-    "dryness_open": "need",
     "poor_share": "feasibility",
     "not_turvekangas_share": "feasibility",
-    "drained_mire_km2": "benefit",
+    "drained_mire_land_share": "benefit",
     "lake_first": "benefit",
     "near_natural_mire_km2": "benefit",
 }
@@ -72,10 +74,9 @@ def raw_indicators(cfg):
     raw = pd.DataFrame(index=d.index)
     raw["drained_share"] = d.drained_share_of_mire_pct
     raw["ndvi_excess"] = d.ndvi_excess_drained
-    raw["dryness_open"] = -d.moist_anom_open
     raw["poor_share"] = (d.drained_poor_pct / dr_pct).where(has_dr)
     raw["not_turvekangas_share"] = (dr_pct - d.drained_turvekangas_pct).div(dr_pct).where(has_dr)
-    raw["drained_mire_km2"] = d.land_km2 * dr_pct / 100
+    raw["drained_mire_land_share"] = dr_pct / 100
     raw["lake_first"] = d.unit_id.map(
         lake_position(units, main_lake, cfg["prioritise"]["via_other_lake_credit"]))
     raw["near_natural_mire_km2"] = d.near_natural_mire_km2
@@ -91,24 +92,20 @@ def scale(raw, has_dr, clip_pct):
             continue
         lo, hi = np.nanpercentile(v, clip_pct)
         x[c] = ((v.clip(lo, hi) - lo) / (hi - lo)) if hi > lo else 0.0
-    # Missing moisture (no open mire) is neutral; no drained mire -> nothing to restore.
-    x["dryness_open"] = x["dryness_open"].fillna(x["dryness_open"].median())
+    # No drained mire -> nothing to restore.
     for c, g in INDICATORS.items():
         if g in ("need", "feasibility"):
             x.loc[~has_dr, c] = 0.0
     return x.fillna(0.0)
 
 
-def indicator_weights(scn, moisture_weight):
+def indicator_weights(scn):
     w = {}
     for g in ("need", "feasibility", "benefit"):
         names = [c for c, gg in INDICATORS.items() if gg == g]
-        if g == "need":
-            names = [c for c in names if c != "dryness_open"]
         within = scn.get("within", {}) if g == "benefit" else {}
         for c in names:
             w[c] = scn[g] * within.get(c, 1 / len(names))
-    w["dryness_open"] = moisture_weight
     total = sum(w.values())
     return pd.Series({c: w[c] / total for c in INDICATORS})
 
@@ -171,7 +168,7 @@ def main():
 
     weights = {}
     for name, scn in pc["scenarios"].items():
-        w = indicator_weights(scn, pc["moisture_weight"])
+        w = indicator_weights(scn)
         weights[name] = w
         d[f"score_{name}"] = (x * w).sum(axis=1)
         d[f"rank_{name}"] = rank(d[f"score_{name}"])
@@ -197,7 +194,7 @@ def main():
     cols = ["unit_id", "kind", "area_km2", "rank_main", "score_main", "rank_need_first",
             "rank_water_protection", "mc_median_rank", "p_top10", "raw_drained_share",
             "raw_ndvi_excess", "raw_poor_share", "raw_not_turvekangas_share",
-            "raw_drained_mire_km2", "raw_lake_first", "raw_near_natural_mire_km2"]
+            "raw_drained_mire_land_share", "raw_lake_first", "raw_near_natural_mire_km2"]
     top = d.nsmallest(top_n, "rank_main")[cols]
     with pd.option_context("display.width", 250, "display.max_columns", 30):
         print(f"Top {top_n} (main scenario):")
@@ -213,9 +210,9 @@ def main():
     out = d.sort_values("rank_main")
     out.to_file(sdir / "unit_priority.gpkg", driver="GPKG")
     out.drop(columns="geometry").to_csv(sdir / "unit_priority.csv", index=False)
-    figdir = path(cfg, "outputs") / "figures"
-    figure(cfg, d, x, weights[main_name], figdir / "priority.png", top_n)
-    print(f"figure: {figdir / 'priority.png'}")
+    fig_path = path(cfg, "figures") / "priority.png"
+    figure(cfg, d, x, weights[main_name], fig_path, top_n)
+    print(f"figure: {fig_path}")
 
 
 if __name__ == "__main__":

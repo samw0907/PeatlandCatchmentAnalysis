@@ -187,7 +187,7 @@ def check_dem(dem_path, cfg):
     ax.ticklabel_format(style="plain")
     ax.tick_params(labelsize=7)
     plt.tight_layout()
-    out = path(cfg, "outputs") / "figures" / "dem_aoi_overview.png"
+    out = path(cfg, "figures") / "dem_aoi_overview.png"
     out.parent.mkdir(exist_ok=True)
     plt.savefig(out, dpi=130)
     print(f"Figure: {out}")

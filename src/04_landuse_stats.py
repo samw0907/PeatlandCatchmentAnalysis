@@ -1,7 +1,7 @@
 # src/04_landuse_stats.py
 """Land use, peatland and drainage statistics per catchment unit.
 
-Sources (see planning/DECISIONS.md D4, D4b):
+Sources:
 - GTK/Luke Peatland site types of Finland 1.0/2023 (10 m): site type + drained/undrained,
   grouped into mire group (korpi / rame / neva-letto / turvekangas / peat field) and
   fertility (rich / medium / poor).
@@ -14,7 +14,7 @@ Sources (see planning/DECISIONS.md D4, D4b):
 All shares are % of the unit's land area (NLS lake and pond cells excluded). Rasters are
 resampled to the 2 m unit grid by nearest neighbour; the 10 m and 20 m grids nest exactly.
 Outputs: data/stats/unit_stats.gpkg and .csv, data/raw/gtk/mire_naturalness.gpkg,
-outputs/figures/unit_landuse.png.
+docs/figures/unit_landuse.png.
 """
 import time
 
@@ -110,8 +110,7 @@ def main():
     lu = cfg["landuse"]
     cdir = path(cfg, "catchment_dir")
     sdir = path(cfg, "stats_dir")
-    figdir = path(cfg, "outputs") / "figures"
-    figdir.mkdir(exist_ok=True)
+    figdir = path(cfg, "figures")
 
     with rasterio.open(cdir / "units.tif") as s:
         units = s.read(1)

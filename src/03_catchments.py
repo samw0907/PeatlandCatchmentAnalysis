@@ -173,8 +173,7 @@ def main():
     cc = cfg["catchments"]
     fdir = path(cfg, "flow_dir")
     out = path(cfg, "catchment_dir")
-    figdir = path(cfg, "outputs") / "figures"
-    figdir.mkdir(exist_ok=True)
+    figdir = path(cfg, "figures")
     wbt = Wbt()
 
     acc, prof = read(fdir / "flow_acc_m2.tif")

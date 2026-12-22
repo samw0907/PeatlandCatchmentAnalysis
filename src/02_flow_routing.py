@@ -1,20 +1,19 @@
 # src/02_flow_routing.py
 """Hydrological conditioning and D8 flow routing of the 2 m DEM.
 
-Workflow (see planning/DECISIONS.md D2d-D2g for sources):
+Workflow (after Lindsay 2016, Lidberg et al. 2017, 2019, Niemi 2021):
 1. Fetch NLS Topographic Database lakes, narrow watercourses (streams, ditches) and roads.
-2. Mask lakes to nodata (lakes are hydro-flattened; flat water slows breaching and
+2. Burn mapped streams across road embankments (culverts are not in the DEM).
+3. Mask lakes to nodata (lakes are hydro-flattened; flat water stalls breaching and
    carries no flow information).
-3. Burn mapped streams across road embankments (culverts).
 4. Least-cost breach, capped by max cost; expensive depressions are left for filling.
 5. Put lakes back at their lowest shoreline level, fill remaining depressions with flat
    fixing, so flow passes through lakes to their outlets.
-6. D8 pointer, D8 flow accumulation (upstream area, m2), streams at a fixed threshold.
+6. D8 pointer, D8 flow accumulation (upstream area, m2), streams at a 2 ha threshold.
 7. Validation: upstream area at the SYKE lake outlet, agreement with mapped streams.
 
 Steps whose output exists are skipped.
 """
-import argparse
 import os
 import time
 
@@ -129,28 +128,6 @@ def check_land_nodata(dem_path, mask_path):
         raise RuntimeError(f"{dem_path.name}: {bad.sum()} unexpected nodata cells")
 
 
-def flag_deep_cuts(raw_path, breached_path, threshold, out_path):
-    raw, prof = read(raw_path)
-    br, _ = read(breached_path)
-    cut = np.where((raw == NODATA) | (br == NODATA), 0, raw - br).astype("float32")
-    del raw, br
-    labels, n = ndimage.label(cut > threshold, structure=np.ones((3, 3)))
-    rows = []
-    for i, sl in enumerate(ndimage.find_objects(labels), 1):
-        sub = np.where(labels[sl] == i, cut[sl], 0)
-        r0, c0 = np.unravel_index(np.argmax(sub), sub.shape)
-        x, y = prof["transform"] * (sl[1].start + c0 + 0.5, sl[0].start + r0 + 0.5)
-        rows.append(dict(max_cut_m=float(sub.max()), n_px=int((labels[sl] == i).sum()),
-                         extent_m=2 * max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start),
-                         x=x, y=y))
-    gdf = gpd.GeoDataFrame(rows, geometry=gpd.points_from_xy([r["x"] for r in rows],
-                                                             [r["y"] for r in rows]), crs=3067)
-    gdf.sort_values("max_cut_m", ascending=False).to_file(out_path)
-    lowered = cut > 0.001
-    print(f"Burn + breach lowered {lowered.sum():,} px ({100 * lowered.mean():.2f}%); "
-          f"{n} cut patches deeper than {threshold} m, deepest {cut.max():.2f} m")
-
-
 def reinsert_lakes(breached_path, mask_path, out_path):
     dem, prof = read(breached_path)
     mask, _ = read(mask_path)
@@ -255,10 +232,6 @@ def validate(cfg, f, streams_gpkg, out_fig):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--stop-after-breach", action="store_true")
-    args = ap.parse_args()
-
     cfg = load_config()
     fl, nls = cfg["flow"], cfg["nls"]
     raw = path(cfg, "dem_dir") / "dem2m_aoi.tif"
@@ -267,9 +240,7 @@ def main():
     names = ["lake_mask", "dem_land", "dem_burned", "dem_breached", "dem_lakes",
              "dem_conditioned", "d8_pointer", "flow_acc_m2", "streams"]
     f = {k: out / f"{k}.tif" for k in names}
-    cuts = out / "deep_cuts.gpkg"
-    fig = path(cfg, "outputs") / "figures" / "flow_accumulation.png"
-    fig.parent.mkdir(exist_ok=True)
+    fig = path(cfg, "figures") / "flow_accumulation.png"
 
     wbt = whitebox.WhiteboxTools()
     wbt.set_verbose_mode(True)
@@ -295,10 +266,6 @@ def main():
         str(f["dem_land"]), str(f["dem_breached"]), dist=fl["breach_dist_cells"],
         max_cost=fl["breach_max_cost"], fill=False))
     check_land_nodata(f["dem_breached"], f["lake_mask"])
-    run_step("Deep-cut flags", cuts, lambda: flag_deep_cuts(
-        raw, f["dem_breached"], fl["deep_cut_flag_m"], cuts))
-    if args.stop_after_breach:
-        return
     run_step("Reinsert lakes", f["dem_lakes"], lambda: reinsert_lakes(
         f["dem_breached"], f["lake_mask"], f["dem_lakes"]))
     run_step("Fill remainder", f["dem_conditioned"], lambda: wbt.fill_depressions(
@@ -310,16 +277,6 @@ def main():
         str(f["d8_pointer"]), str(f["flow_acc_m2"]), out_type="catchment area", pntr=True))
     run_step("Streams", f["streams"], lambda: extract_streams(
         f["flow_acc_m2"], f["lake_mask"], fl["stream_threshold_ha"] * 1e4, f["streams"]))
-
-    land, _ = read(f["dem_land"])
-    cond, _ = read(f["dem_conditioned"])
-    ok = land != NODATA
-    diff = (cond - land)[ok]
-    del land, cond
-    print(f"Conditioned vs raw (land cells): raised {100 * (diff > 0.001).mean():.2f}%, "
-          f"lowered {100 * (diff < -0.001).mean():.2f}%, mean |change| of changed cells "
-          f"{np.abs(diff[np.abs(diff) > 0.001]).mean():.3f} m, max raise {diff.max():.2f} m")
-    del diff
     validate(cfg, f, nd / "streams.gpkg", fig)
 
 

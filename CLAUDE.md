@@ -60,11 +60,10 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
 | 6a | Sentinel-2 indices | NDVI + NDMI, open vs treed peat | 2026-12-21 |
 | 6b | Sentinel-2 season | 15 Jun - 31 Aug, median 2021-2025, Cloud Score+ | 2026-12-21 |
 | 6c | Open / treed split | GTK groups; undrained same group = reference | 2026-12-21 |
-| 6d | Moisture under canopy | NDMI anomaly vs undrained NDMI~NDVI curve + NDVI excess | 2026-12-21 |
-| 6e | Moisture output | NDVI excess main; moisture only NDVI < 0.75, low confidence | 2026-12-21 |
+| 6d-e | Moisture | NDMI tested, canopy-dominated; removed in review round, NDVI excess only | 2026-12-22 |
 | 7a | Ranking scheme | Weighted additive index, 0-1 scaled, + Monte Carlo weight sensitivity | 2026-12-21 |
-| 7b | Ranking indicators | Need (drained share, NDVI excess), feasibility (poor share, not turvekangas), benefit (drained mire km2, lake position, near-natural mire km2) | 2026-12-21 |
-| 7c | Scaling and weights | p5-p95 clipped min-max; equal groups main, need-first + water-protection scenarios; moisture 0 | 2026-12-21 |
+| 7b | Ranking indicators | Need (drained share, NDVI excess), feasibility (poor share, not turvekangas), benefit (drained mire share of land, lake position, near-natural mire km2) | 2026-12-22 |
+| 7c | Scaling and weights | p5-p95 clipped min-max; equal groups main, need-first + water-protection scenarios | 2026-12-21 |
 | 7d | Lake position | 1 Lestijarvi first / 0.5 via other lake / 0 outlet unit | 2026-12-21 |
 
 ## Data sources (access checked 2026-12-17)
@@ -194,4 +193,10 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       src/07_summary_figures.py: overview_map.png, source_pathway_receptor.png (unit 79,
       15.2 km flow path). Flow figure redrawn with size classes + our catchment vs SYKE.
       GTK stays a manual Hakku download (Sam). Possible extensions section left as is.
-- Open: Niemi 2021 and Lidberg 2019 titles; check image links render after push
+- [x] Review round (2026-12-22): moisture anomaly removed (Stage 5 = NDVI excess + NDMI
+      check); drained mire km2 -> share of land (size bias); diagnostics and decision IDs
+      removed from code; figures written straight to docs/figures; orthophoto check of
+      top 3 units (07); requirements pinned; README shortened, details in
+      docs/methods.md; references verified; planning/INTERVIEW_PREP.md
+- New results: robust core 79, 47, 59, 103, 25, 90, 51; unit 79 top 10% in 94% of runs
+- Open: Sam to rewrite README "Design notes" in own words; check image links after push

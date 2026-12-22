@@ -1,37 +1,25 @@
 # src/05_s2_condition.py
-"""Sentinel-2 peat condition per catchment unit (decisions D6a, D6b).
+"""Sentinel-2 peat condition per catchment unit.
 
-Step 1: build a cloud-masked summer median composite in Google Earth Engine and download
-it in tiles.
-- Sentinel-2 L2A (harmonised), 15 Jun - 31 Aug of 2021-2025.
-- Cloud Score+ cs_cdf >= threshold keeps a pixel (clouds, haze and shadows removed).
-- Indices are computed per image, then the per-pixel median is taken:
-  NDVI = (B8 - B4) / (B8 + B4), greenness, 10 m bands.
-  NDMI = (B8A - B11) / (B8A + B11), moisture, 20 m bands.
-- Only MGRS tile 35VLL is used: it covers the whole AOI on every pass, and the AOI lies
-  where three tiles overlap, so using all tiles would count each acquisition 2-3 times.
-- n_clear = number of clear acquisitions per pixel (quality check).
-Output: data/s2/s2_composite.tif, 10 m grid aligned to the AOI bbox (and to the GTK
-10 m grid), int16, indices scaled by 10000, nodata -32768.
+Step 1: cloud-masked summer median composite in Google Earth Engine, downloaded in tiles.
+- Sentinel-2 L2A (harmonised), 15 Jun - 31 Aug of 2021-2025; Cloud Score+ cs_cdf mask.
+- NDVI = (B8 - B4) / (B8 + B4) and NDMI = (B8A - B11) / (B8A + B11), computed per image,
+  then the per-pixel median. n_clear = number of clear acquisitions per pixel.
+- Only MGRS tile 35VLL: the AOI lies where three tiles overlap, and using all of them
+  would count each acquisition 2-3 times.
+Output: data/s2/s2_composite.tif (10 m, aligned to the GTK grid, indices x 10000).
 
-Step 2: condition relative to intact mire (D6c, D6d), on GTK mire pixels (korpi, rame,
-neva, turvekangas; peat fields have no undrained reference and are left out).
-- Under trees NDMI mostly measures canopy water, so for each mire group a reference
-  curve NDMI = f(NDVI) is built from undrained pixels of the bbox: median NDMI in narrow
-  NDVI bins (width in config), linearly interpolated. Polynomials missed the binned
-  medians by up to 0.04, as large as the signal. Moisture anomaly = NDMI - f(NDVI): negative = drier than intact mire of the
-  same type and greenness. Outside the reference NDVI range the end values are used.
-- NDVI excess = NDVI - median NDVI of the same undrained reference: positive = greener /
-  more wooded than intact mire.
-- Reference sets: neva -> undrained neva; rame -> undrained rame; korpi and turvekangas
-  -> pooled undrained treed mire (undrained korpi is too rare here, and turvekangas has
-  no intact form of its own).
+Step 2: condition relative to undrained mire of the same type (GTK mire pixels).
+- NDVI excess = NDVI - median NDVI of undrained pixels of the same mire group: positive =
+  greener / more wooded than intact mire, the typical response to drainage. Reference:
+  neva -> undrained neva, rame -> undrained rame, korpi and turvekangas -> pooled
+  undrained treed mire (undrained korpi is rare here; turvekangas has no undrained form).
+- NDMI is reported as a check only: medians by drainage status and mire group show it
+  separates drained from undrained open mire but is dominated by canopy water under trees.
 - Per unit: area-weighted means on the 2 m unit grid (exact upsampling, as Stage 4).
-  NDVI excess over all mire pixels (main indicator). Moisture anomaly only over open and
-  sparse-canopy mire (NDVI < open_ndvi_max, D6e): under denser canopy drained and
-  undrained mire do not differ (low-confidence indicator).
-Outputs: data/s2/condition.tif (moist_anom, ndvi_excess, x10000), data/stats/unit_s2.gpkg
-and .csv, outputs/figures/s2_condition.png.
+  Peat fields have no undrained reference and are left out.
+Outputs: data/s2/ndvi_excess.tif, data/s2/class_medians.csv, data/stats/unit_s2.gpkg/.csv,
+docs/figures/s2_condition.png.
 """
 import io
 import time
@@ -146,67 +134,40 @@ def group_masks(cls):
     return out
 
 
-def condition(cfg, comp_path, out_path):
-    width = cfg["s2"]["ref_bin_width"]
+def ndvi_excess(comp_path, cfg, out_path):
     with rasterio.open(comp_path) as src:
         ndvi = src.read(1).astype(np.float32) / 1e4
         ndmi = src.read(2).astype(np.float32) / 1e4
         valid = src.read(1) != NODATA
         T, shape, profile = src.transform, src.shape, src.profile
     masks = group_masks(gtk_classes(cfg, T, shape))
-    anom = np.full(shape, np.nan, np.float32)
     excess = np.full(shape, np.nan, np.float32)
-    fits = []
     for g in MIRE:
         ref = np.zeros(shape, bool)
         for r in REFERENCE[g]:
             ref |= masks[("undrained", r)]
-        ref &= valid
-        x, y = ndvi[ref], ndmi[ref]
-        lo, hi = np.percentile(x, [1, 99])
-        keep = (x >= lo) & (x <= hi)
-        edges = np.arange(lo, hi + width, width)
-        b = np.digitize(x[keep], edges) - 1
-        xs, ys = [], []
-        for i in range(len(edges) - 1):
-            sel = b == i
-            if sel.sum() >= 200:
-                xs.append(np.median(x[keep][sel]))
-                ys.append(np.median(y[keep][sel]))
-        curve = (np.array(xs), np.array(ys))
-        r2 = 1 - np.var(y[keep] - np.interp(x[keep], *curve)) / np.var(y[keep])
-        ref_ndvi = float(np.median(x))
-        fits.append(dict(group=g, reference="+".join(REFERENCE[g]), n_px=int(ref.sum()),
-                         ndvi_lo=lo, ndvi_hi=hi, n_bins=len(xs), r2=r2,
-                         ref_ndvi_median=ref_ndvi))
+        ref_median = float(np.median(ndvi[ref & valid]))
         for status in ("undrained", "drained"):
             m = masks[(status, g)] & valid
-            anom[m] = ndmi[m] - np.interp(ndvi[m], *curve)
-            excess[m] = ndvi[m] - ref_ndvi
-    fits = pd.DataFrame(fits)
-    print("Reference fits NDMI = f(NDVI) on undrained pixels:")
-    print(fits.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-
+            excess[m] = ndvi[m] - ref_median
     rows = []
     for (status, g), m in masks.items():
         m = m & valid
         if m.sum() >= 100:
             rows.append(dict(status=status, group=g, km2=m.sum() / 1e4,
                              ndvi=np.median(ndvi[m]), ndmi=np.median(ndmi[m]),
-                             moist_anom=np.median(anom[m]), ndvi_excess=np.median(excess[m])))
+                             ndvi_excess=np.median(excess[m])))
     by_class = pd.DataFrame(rows)
-    print("Medians by class:")
+    print("Medians by drainage status and mire group:")
     print(by_class.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-
-    profile.update(count=2, nodata=NODATA)
+    profile.update(count=1, nodata=NODATA)
     with rasterio.open(out_path, "w", **profile) as dst:
-        for i, a in enumerate((anom, excess), 1):
-            dst.write(np.where(np.isnan(a), NODATA, np.round(a * 1e4)).astype("int16"), i)
-        dst.descriptions = ("moist_anom", "ndvi_excess")
-    return fits, by_class, ndvi
+        dst.write(np.where(np.isnan(excess), NODATA, np.round(excess * 1e4)).astype("int16"), 1)
+        dst.descriptions = ("ndvi_excess",)
+    return by_class, ndvi
 
 
-def unit_stats(cfg, cond_path, comp_path):
+def unit_stats(cfg, excess_path, comp_path):
     cdir = path(cfg, "catchment_dir")
     with rasterio.open(cdir / "units.tif") as s:
         units = s.read(1)
@@ -234,61 +195,62 @@ def unit_stats(cfg, cond_path, comp_path):
         sel[""] |= ml
         sel["_" + status] |= ml
     del masks
-    ndvi = on_grid(comp_path, T, shape, "int16", band=1, fill=NODATA)[land]
-    ndvi = np.where(ndvi == NODATA, np.nan, ndvi / 1e4).astype(np.float32)
-    is_open = ndvi < cfg["s2"]["open_ndvi_max"]
-    a = on_grid(cond_path, T, shape, "int16", band=2, fill=NODATA)[land]
-    a = np.where(a == NODATA, np.nan, a / 1e4).astype(np.float32)
+
+    def band(p, i):
+        a = on_grid(p, T, shape, "int16", band=i, fill=NODATA)[land]
+        return np.where(a == NODATA, np.nan, a / 1e4).astype(np.float32)
+
+    a = band(excess_path, 1)
     for suffix, sm in sel.items():
         stats["ndvi_excess" + suffix], cnt = mean_by_unit(a, sm)
         stats[f"s2_mire{suffix}_km2"] = cnt * px_km2
-    a = on_grid(cond_path, T, shape, "int16", band=1, fill=NODATA)[land]
-    a = np.where(a == NODATA, np.nan, a / 1e4).astype(np.float32)
-    for suffix, sm in sel.items():
-        stats["moist_anom_open" + suffix], cnt = mean_by_unit(a, sm & is_open)
-        stats[f"s2_open_mire{suffix}_km2"] = cnt * px_km2
-    stats["ndvi_mire"], _ = mean_by_unit(ndvi, sel[""])
-    a = on_grid(comp_path, T, shape, "int16", band=2, fill=NODATA)[land]
-    a = np.where(a == NODATA, np.nan, a / 1e4).astype(np.float32)
-    stats["ndmi_mire"], _ = mean_by_unit(a, sel[""])
+    stats["ndvi_mire"], _ = mean_by_unit(band(comp_path, 1), sel[""])
+    stats["ndmi_mire"], _ = mean_by_unit(band(comp_path, 2), sel[""])
     lead = ["unit_id", "s2_mire_km2", "s2_mire_drained_km2", "s2_mire_undrained_km2"]
     return stats[lead + [c for c in stats.columns if c not in lead]]
 
 
-def figure(cfg, ndvi, cond_path, gdf, out):
+def figure(cfg, ndvi, excess_path, gdf, by_class, out):
     lakes = gpd.read_file(path(cfg, "catchment_dir") / "lakes.gpkg")
     catch = gpd.read_file(path(cfg, "catchment_dir") / "catchment.gpkg")
     xmin, ymin, xmax, ymax = catch.total_bounds
-    with rasterio.open(cond_path) as src:
-        anom = src.read(1).astype(float)
+    with rasterio.open(excess_path) as src:
+        ex = src.read(1).astype(float)
         ext = [src.bounds.left, src.bounds.right, src.bounds.bottom, src.bounds.top]
-    anom = np.where(anom == NODATA, np.nan, anom / 1e4)
+    ex = np.where(ex == NODATA, np.nan, ex / 1e4)
     fig, axs = plt.subplots(2, 2, figsize=(13, 14))
-    panels = [
-        ("Sentinel-2 NDVI, summer median 2021-2025", "raster", ndvi, "Greens", (0.3, 0.9)),
-        ("Moisture anomaly, mire pixels (NDMI vs intact reference)", "raster", anom,
-         "RdBu", (-0.06, 0.06)),
-        ("Unit moisture anomaly, open/sparse mire (negative = drier)", "units",
-         "moist_anom_open", "RdBu",
-         (-0.04, 0.04)),
-        ("Unit mean NDVI excess over intact mire", "units", "ndvi_excess", "PuOr_r",
-         (-0.12, 0.12)),
-    ]
-    for ax, (title, kind, data, cmap, (vmin, vmax)) in zip(axs.flat, panels):
-        if kind == "raster":
-            im = ax.imshow(data, extent=ext, cmap=cmap, vmin=vmin, vmax=vmax,
-                           interpolation="nearest")
-            fig.colorbar(im, ax=ax, shrink=0.7)
-        else:
-            gdf.plot(column=data, ax=ax, cmap=cmap, vmin=vmin, vmax=vmax, legend=True,
-                     edgecolor="#555555", linewidth=0.3, legend_kwds={"shrink": 0.7},
-                     missing_kwds={"color": "#dddddd"})
+    maps = [("Sentinel-2 NDVI, summer median 2021-2025", ndvi, "Greens", (0.3, 0.9)),
+            ("NDVI excess over undrained mire of the same type (mire pixels)", ex,
+             "PuOr_r", (-0.15, 0.15))]
+    for ax, (title, data, cmap, (vmin, vmax)) in zip(axs.flat[:2], maps):
+        im = ax.imshow(data, extent=ext, cmap=cmap, vmin=vmin, vmax=vmax,
+                       interpolation="nearest")
+        fig.colorbar(im, ax=ax, shrink=0.7)
+        ax.set_title(title, fontsize=11)
+    ax = axs.flat[2]
+    gdf.plot(column="ndvi_excess", ax=ax, cmap="PuOr_r", vmin=-0.12, vmax=0.12, legend=True,
+             edgecolor="#555555", linewidth=0.3, legend_kwds={"shrink": 0.7},
+             missing_kwds={"color": "#dddddd"})
+    ax.set_title("Unit mean NDVI excess over undrained mire", fontsize=11)
+    for ax in axs.flat[:3]:
         lakes.plot(ax=ax, color="#2b5d9b", linewidth=0)
         catch.boundary.plot(ax=ax, color="black", linewidth=0.8)
         ax.set_xlim(xmin - 500, xmax + 500)
         ax.set_ylim(ymin - 500, ymax + 500)
-        ax.set_title(title, fontsize=11)
         ax.set_axis_off()
+    ax = axs.flat[3]
+    groups = ["neva", "rame", "turvekangas"]
+    x = np.arange(len(groups))
+    for k, (status, colour) in enumerate((("undrained", "#4daf4a"), ("drained", "#ff7f00"))):
+        v = [by_class.set_index(["status", "group"]).ndmi.get((status, g), np.nan)
+             for g in groups]
+        ax.bar(x + (k - 0.5) * 0.38, v, 0.38, color=colour, label=status)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["neva (open)", "rame (pine bog)", "turvekangas\n(drained forest)"])
+    ax.set_ylim(0.25, 0.40)
+    ax.set_ylabel("Median NDMI")
+    ax.legend()
+    ax.set_title("NDMI: lower when drained on open mire, higher under canopy", fontsize=11)
     fig.tight_layout()
     fig.savefig(out, dpi=130)
     plt.close(fig)
@@ -296,17 +258,17 @@ def figure(cfg, ndvi, cond_path, gdf, out):
 
 def main():
     cfg = load_config()
-    ee.Initialize(project=cfg["s2"]["gee_project"])
     xmin, ymin, xmax, ymax = cfg["aoi"]["bbox"]
     res = cfg["s2"]["scale_m"]
     width, height = int((xmax - xmin) / res), int((ymax - ymin) / res)
     transform = rasterio.transform.from_origin(xmin, ymax, res, res)
-    region = ee.Geometry.Rectangle([xmin, ymin, xmax, ymax], "EPSG:3067", False)
 
     out = path(cfg, "s2_dir") / "s2_composite.tif"
     if out.exists():
         print(f"exists, skipping download: {out}")
     else:
+        ee.Initialize(project=cfg["s2"]["gee_project"])
+        region = ee.Geometry.Rectangle([xmin, ymin, xmax, ymax], "EPSG:3067", False)
         img, n_scenes = composite(cfg, region)
         print(f"scenes in window: {n_scenes.getInfo()}")
         tmp = out.with_suffix(".part.tif")
@@ -321,35 +283,28 @@ def main():
             print(f"{band}: valid {valid.mean():.1%}, p5 {np.percentile(a, 5):.3f}, "
                   f"median {np.median(a):.3f}, p95 {np.percentile(a, 95):.3f}")
 
-    cond = out.parent / "condition.tif"
-    fits, by_class, ndvi = condition(cfg, out, cond)
-    sdir = path(cfg, "stats_dir")
-    fits.to_csv(out.parent / "reference_fits.csv", index=False)
+    excess_path = out.parent / "ndvi_excess.tif"
+    by_class, ndvi = ndvi_excess(out, cfg, excess_path)
     by_class.to_csv(out.parent / "class_medians.csv", index=False)
-    r = by_class.set_index(["status", "group"])["moist_anom"]
-    print(f"Test (D6d): drained rame {r[('drained', 'rame')]:.4f} vs undrained rame "
-          f"{r[('undrained', 'rame')]:.4f} -> "
-          f"{'PASS' if r[('drained', 'rame')] < r[('undrained', 'rame')] else 'FAIL'}")
 
-    stats = unit_stats(cfg, cond, out)
+    sdir = path(cfg, "stats_dir")
+    stats = unit_stats(cfg, excess_path, out)
     gdf = gpd.read_file(path(cfg, "catchment_dir") / "units.gpkg")[["unit_id", "geometry"]]
     gdf = gdf.merge(stats, on="unit_id").sort_values("unit_id")
     gdf.to_file(sdir / "unit_s2.gpkg", driver="GPKG")
     stats.to_csv(sdir / "unit_s2.csv", index=False)
-    print(f"Units: {len(stats)}, with mire pixels: {(stats.s2_mire_km2 > 0).sum()}, "
-          f"mire km2 {stats.s2_mire_km2.sum():.1f}")
+    print(f"Units: {len(stats)}, mire km2 {stats.s2_mire_km2.sum():.1f}")
 
     lu = pd.read_csv(sdir / "unit_stats.csv").merge(stats, on="unit_id")
-    print("Cross-checks, units with >= 0.05 km2 of the relevant mire, Pearson r:")
-    for a, area in (("moist_anom_open", "s2_open_mire_km2"), ("ndvi_excess", "s2_mire_km2")):
-        big = lu[lu[area] >= 0.05]
-        for b in ("drained_share_of_mire_pct", "ditch_m_per_ha", "naturalness_mean"):
-            ok = big[[a, b]].dropna()
-            print(f"  {a} vs {b}: {ok[a].corr(ok[b]):.2f} (n={len(ok)})")
+    big = lu[lu.s2_mire_km2 >= 0.05]
+    print(f"Cross-checks, units with >= 0.05 km2 mire (n={len(big)}), Pearson r:")
+    for b in ("drained_share_of_mire_pct", "ditch_m_per_ha", "naturalness_mean"):
+        ok = big[["ndvi_excess", b]].dropna()
+        print(f"  ndvi_excess vs {b}: {ok.ndvi_excess.corr(ok[b]):.2f} (n={len(ok)})")
 
-    figdir = path(cfg, "outputs") / "figures"
-    figure(cfg, ndvi, cond, gdf, figdir / "s2_condition.png")
-    print(f"figure: {figdir / 's2_condition.png'}")
+    fig_path = path(cfg, "figures") / "s2_condition.png"
+    figure(cfg, ndvi, excess_path, gdf, by_class, fig_path)
+    print(f"figure: {fig_path}")
 
 
 if __name__ == "__main__":
