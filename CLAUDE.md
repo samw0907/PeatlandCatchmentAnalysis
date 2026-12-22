@@ -199,4 +199,6 @@ Sentinel-2 condition -> restoration ranking. Portfolio piece aimed at Arbonaut
       top 3 units (07); requirements pinned; README shortened, details in
       docs/methods.md; references verified; planning/INTERVIEW_PREP.md
 - New results: robust core 79, 47, 59, 103, 25, 90, 51; unit 79 top 10% in 94% of runs
+- [x] README "Method in brief" expanded to "Method and intermediate results": one
+      subsection per step with its stage figure and caption (2026-12-22)
 - Open: Sam to rewrite README "Design notes" in own words; check image links after push

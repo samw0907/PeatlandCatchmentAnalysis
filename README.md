@@ -68,23 +68,83 @@ restoration practice targets first.
 
 ![Top units orthophoto](docs/figures/top_units_orthophoto.png)
 
-## Method in brief
+## Method and intermediate results
 
-Full details, parameters and validation: [docs/methods.md](docs/methods.md).
+The workflow has six steps. Each is summarised below with its main output. Full details,
+parameters and validation are in [docs/methods.md](docs/methods.md).
 
-1. **DEM and conditioning.** The 2 m DEM is hydrologically conditioned for flow routing:
-   mapped streams are burned through road embankments (culverts are not in the DEM);
-   lakes are masked out; depressions are removed by least-cost breaching and filling.
-2. **Flow routing and units.** D8 flow routing defines the stream network and 169
-   stream-link sub-catchments, which are validated against the SYKE catchment division.
-3. **Peat and drainage.** GTK/Luke peatland site types give drained and undrained peat
-   by mire type and fertility. CORINE, ditch density and GTK naturalness data are used
-   as cross-checks.
-4. **Sentinel-2 condition.** A five-summer median NDVI is compared with undrained mire
-   of the same type ("NDVI excess").
-5. **Ranking.** Seven indicators are grouped as need, feasibility and benefit, scaled
-   0–1 and combined with equal weights. The ranking is then tested against two
-   alternative weighting scenarios and 10,000 random weightings.
+### 1. Elevation data
+The NLS 2 m LiDAR DEM was acquired for the catchment and a 2 km buffer
+(28 × 32 km, 14,200 × 16,150 cells). At this resolution individual forestry ditches,
+road embankments and esker ridges are resolved, which matters for flow routing on
+flat, ditched peat.
+
+![DEM overview](docs/figures/dem_aoi_overview.png)
+*The 2 m DEM with the official SYKE lake catchment outlined. Lestijärvi lies in a
+shallow basin; the uplands are to the south-west.*
+
+### 2. Hydrological conditioning and flow routing
+Before flow can be routed, the DEM must be hydrologically conditioned:
+1. Mapped streams are burned through road embankments, because culverts are not
+   represented in the DEM.
+2. Lakes are masked out, because their flat surfaces stall breaching.
+3. The remaining depressions are removed by least-cost breaching followed by filling.
+
+D8 flow routing then gives flow accumulation and a channel network starting at 2 ha of
+contributing area. The derived catchment differs from the SYKE reference by −0.8% in
+area (IoU 0.97).
+
+![Stream network and catchment validation](docs/figures/flow_accumulation.png)
+*Derived channel network classed by contributing area, with the derived catchment
+(dashed) against the SYKE catchment (orange). The boundaries largely coincide; the main
+difference is on flat, ditched peat near the outlet, where ditches control the divide.*
+
+### 3. Catchment units
+The catchment is divided into 169 stream-link sub-catchments: the land draining to each
+stretch of channel with at least 1 km² contributing area. Lakes of 10 ha or more act as
+boundaries, and land draining straight into a lake forms shoreline units. The median
+unit is 1.46 km², comparable to a single ditch network. Units nest within the SYKE
+level-5 division (median 98% of each unit's area in one SYKE unit).
+
+![Catchment units](docs/figures/catchment_units.png)
+*The 169 catchment units (random colours) with SYKE level-5 units in black. Each unit
+records the unit it drains into, so flow paths to the lake can be traced.*
+
+### 4. Peat, drainage and land use
+For every peat pixel, the GTK/Luke peatland site-type map (10 m) gives the drainage
+status, mire type and fertility class. Per unit, these give peat share, drained share and
+the mix of mire types. Three independent sources agree with these figures: CORINE land
+cover, ditch density from NLS mapping and GTK mire naturalness polygons (r = 0.84–0.93).
+
+![Land use per unit](docs/figures/unit_landuse.png)
+*Peat share, drained share of mire, ditch density and mire naturalness per unit. The
+centre and east are heavily drained; the south-west retains more natural mire.*
+
+### 5. Sentinel-2 condition
+A cloud-masked median of five summers (2021–2025) gives NDVI and NDMI. Drainage lets
+trees establish on formerly open mire, so drained mire is greener than intact mire of the
+same type. "NDVI excess" measures this against undrained pixels of the same mire group.
+NDMI was tested as a wetness indicator but is dominated by canopy water under trees, so
+it is reported but not used.
+
+![Sentinel-2 condition](docs/figures/s2_condition.png)
+*Top: summer median NDVI and pixel-level NDVI excess on mire. Bottom left: unit mean NDVI
+excess. Bottom right: NDMI is lower for drained than undrained open mire (neva) but higher
+under canopy (räme), so it cannot indicate drainage across the catchment.*
+
+### 6. Ranking
+Seven indicators are grouped into three criteria:
+
+| Criterion | Indicators |
+|---|---|
+| Need | drained share of mire; NDVI excess on drained mire |
+| Feasibility | nutrient-poor share of drained mire; share of drained mire still carrying mire vegetation |
+| Benefit | drained mire share of land; lake position; near-natural mire in the unit |
+
+Each indicator is scaled 0–1 and the criteria are given equal weights. The ranking is
+tested against two alternative weighting scenarios and 10,000 random weightings (see
+headline figure 2). The feasibility criteria follow Finnish restoration practice, which
+prioritises nutrient-poor drained sites with poor tree growth (Similä et al. 2014).
 
 ## Results
 
